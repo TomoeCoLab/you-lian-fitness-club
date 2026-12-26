@@ -1,4 +1,6 @@
 import { test } from "node:test";
+import { createTemplate, updateTemplate, listTemplates, parseTemplateInput } from "../worker/templates.ts";
+import { sendCheckinWebhook } from "../worker/discord.ts";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync, readdirSync } from "node:fs";
@@ -57,7 +59,10 @@ test("idempotency creates exactly one check-in and outbox row; key is owner-scop
 test("historical totals include more than 120 sessions and count dates only once", async () => {
   const { env, sqlite } = database();
   for (let n = 0; n < 125; n++) await saveCheckin(env, user, input, null, { id: String(n), hash: String(n) });
-  const result = await getProgressOverview(env, "a");
+  const result = await getProgressOverview(env, "a", "2026-09-20");
+  assert.deepEqual(result.recent.weeks[3], { start: "2026-09-14", end: "2026-09-20", days: 1, sessions: 125, minutes: 1250, sets: 125 });
+  assert.equal(result.recent.movements[0].weeks[3].seconds, 3750);
+  assert.equal((await getProgressOverview(env, "b", "2026-09-20")).recent.movements.length, 0);
   assert.equal(result.sessionCount, 125); assert.equal(result.trainingDays, 1); assert.equal(result.totalSets, 125); assert.equal(result.totalMinutes, 1250);
   assert.equal((await getProgressOverview(env, "b")).sessionCount, 0);
   sqlite.close();
@@ -97,5 +102,57 @@ test("Discord retry limit ends in a visible failed state", async () => {
     await deliverNotification(env, saved.record.id);
     const row = sqlite.prepare("SELECT state, attempts, last_error FROM notification_outbox").get() as any;
     assert.equal(row.state, "failed"); assert.equal(row.attempts, 5); assert(!row.last_error.includes("private"));
+  } finally { globalThis.fetch = original; sqlite.close(); }
+});
+
+test("template updates preserve per-set fields and reject other users and stale versions", async () => {
+  const { env, sqlite } = database();
+  try {
+    const dose = { weight: null, reps: null, durationSeconds: 300, inclinePercent: 0, speedKmh: 3.5 };
+    const row = { exerciseId: "custom-id", exerciseName: "跑步機", bodyPart: "腿", tracking: "time",
+      sets: 1, restSeconds: 0, ...dose, entries: [dose] };
+    const parsed = parseTemplateInput({ name: "有氧", items: [row, { ...row, entries: [{ ...dose, inclinePercent: 8 }] }] });
+    assert(parsed);
+    const original = await createTemplate(env, user.id, parsed);
+    const changed = { ...parsed, name: "調整強度", items: [...parsed.items].reverse() };
+    assert.equal(await updateTemplate(env, "b", original.id, original.updatedAt, changed), null);
+    const saved = await updateTemplate(env, user.id, original.id, original.updatedAt, changed);
+    assert(saved);
+    assert.equal(saved.createdAt, original.createdAt);
+    assert.notEqual(saved.updatedAt, original.updatedAt);
+    assert.equal(await updateTemplate(env, user.id, original.id, original.updatedAt, parsed), null);
+    assert.deepEqual(await listTemplates(env, user.id), [saved]);
+    assert.deepEqual(saved.items.map(item => item.entries?.[0]?.inclinePercent), [8, 0]);
+    assert.deepEqual(await listTemplates(env, "b"), []);
+    assert.equal(parseTemplateInput({ name: "錯誤速度", items: [{ ...row, entries: [{ ...dose, speedKmh: -3 }] }] }), null);
+  } finally { sqlite.close(); }
+});
+
+test("check-in and notification preserve per-set null weights, duration, slope and speed", async () => {
+  const { env, sqlite } = database();
+  const original = globalThis.fetch;
+  try {
+    const cardio = { ...input.exercises[0], weight: null, entries: [
+      { ...input.exercises[0].entries[0], speedKmh: 4, inclinePercent: 5 },
+    ] };
+    const strength = { name: "啞鈴胸推", exerciseId: "dumbbell-chest-press", sets: 2, reps: 10, weight: null, entries: [
+      { id: "a", completed: true, reps: 8, weight: 12.5, durationSeconds: null },
+      { id: "b", completed: true, reps: 10, weight: null, durationSeconds: null },
+    ] };
+    const parsed = parseCheckinInput({ ...input, exercises: [cardio, strength] });
+    assert(parsed);
+    assert.equal(parseCheckinInput({ ...input, exercises: [{ ...strength,
+      entries: strength.entries.map(e => ({ ...e, speedKmh: 2 })) }] }), null);
+    const result = await saveCheckin(env, user, parsed, null, { id: "mixed", hash: "mixed" });
+    assert.deepEqual(result.record.exercises, [cardio, strength]);
+    let payload = "";
+    globalThis.fetch = async (_, options) => {
+      payload = String(options?.body);
+      return new Response(null, { status: 204 });
+    };
+    await sendCheckinWebhook(env, result.record);
+    assert.match(payload, /12.5 kg × 8 次 \/ 重量未填 × 10 次/);
+    assert.match(payload, /坡度 5% · 速度 4.0 km\/h/);
+    assert.doesNotMatch(payload, /自重/);
   } finally { globalThis.fetch = original; sqlite.close(); }
 });

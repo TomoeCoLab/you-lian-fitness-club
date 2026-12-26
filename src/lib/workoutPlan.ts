@@ -1,29 +1,79 @@
-import type { Checkin, WorkoutDraft, WorkoutItem, WorkoutTemplate, WorkoutTemplateItem } from "../types";
+import { templateDoses } from "./cardio";
+import type { Checkin, SetDose, WorkoutDraft, WorkoutItem, WorkoutTemplate, WorkoutTemplateItem } from "../types";
 import { canonicalExerciseId } from "./exerciseGuidance";
 import { latestExerciseSetEntries } from "./progress";
 
 export const phaseLabels = { warmup: "熱身", main: "主訓練", cooldown: "收尾" };
 export const itemKey = (item: WorkoutItem) => item.instanceId ?? item.exerciseId;
-export const templateItemPresent = (workout: WorkoutDraft, template: WorkoutTemplate, item: WorkoutTemplateItem) =>
-  workout.items.some(existing => canonicalExerciseId(existing.exerciseId) === canonicalExerciseId(item.exerciseId) && (existing.phase ?? "main") === (item.phase ?? template.kind ?? "main"));
+
+export function unfinishedMovement(items: WorkoutItem[], active?: string) {
+  const pending = (item: WorkoutItem) => item.entries.some(entry => !entry.completed);
+  return items.find(item => itemKey(item) === active && pending(item)) ?? items.find(pending);
+}
+
+export function canCompleteSet(tracking: WorkoutItem["tracking"], entry: SetDose) {
+  const value = tracking === "time" ? entry.durationSeconds : entry.reps;
+  return value != null && Number.isInteger(value) && value >= 1 && value <= (tracking === "time" ? 86400 : 1000) &&
+    (entry.weight == null || (Number.isFinite(entry.weight) && entry.weight >= 0 && entry.weight <= 1000));
+}
+
+// Each existing movement can cover only one interval in the saved plan.
+export function matchTemplateItems(workout: WorkoutDraft, template: WorkoutTemplate) {
+  const available = new Set(workout.items);
+  const matches = template.items.map(item => {
+    const phase = item.phase ?? template.kind ?? "main";
+    const exerciseId = canonicalExerciseId(item.exerciseId);
+    const sameMovement = (existing: WorkoutItem) =>
+      canonicalExerciseId(existing.exerciseId) === exerciseId && (existing.phase ?? "main") === phase;
+    const existing = workout.items.find(candidate =>
+      available.has(candidate) && sameMovement(candidate) && candidate.note === item.note &&
+      (!item.entries || (candidate.entries.length === item.entries.length && item.entries.every((set, i) => {
+        const actual = candidate.entries[i];
+        return set.durationSeconds === actual.durationSeconds && set.reps === actual.reps &&
+          set.weight === actual.weight && set.speedKmh === actual.speedKmh && set.inclinePercent === actual.inclinePercent;
+      }))));
+    if (existing) available.delete(existing);
+    // A different timed plan can use this same machine for another phase of
+    // work. Only merge changed intervals when they belong to this template.
+    const mayReuse = (candidate: WorkoutItem) => sameMovement(candidate) && (
+      !item.entries || item.tracking !== "time" ||
+      (candidate.templateId ? candidate.templateId === template.id : candidate.templateName === template.name)
+    );
+    return { item, phase, mayReuse, existing };
+  });
+  // Reserve exact sets, then notes, before accepting a changed movement.
+  for (const match of matches) {
+    if (match.existing) continue;
+    match.existing = workout.items.find(candidate => available.has(candidate) && match.mayReuse(candidate) && candidate.note === match.item.note);
+    if (match.existing) available.delete(match.existing);
+  }
+  for (const match of matches) {
+    if (match.existing) continue;
+    match.existing = workout.items.find(candidate => available.has(candidate) && match.mayReuse(candidate));
+    if (match.existing) available.delete(match.existing);
+  }
+  return matches;
+}
 
 export function addTemplate(workout: WorkoutDraft, template: WorkoutTemplate, history: Checkin[] = []): WorkoutItem[] {
   const result = [...workout.items];
-  for (const item of template.items) {
-    const phase = item.phase ?? template.kind ?? "main";
-    if (result.some(existing => canonicalExerciseId(existing.exerciseId) === canonicalExerciseId(item.exerciseId) && (existing.phase ?? "main") === phase)) continue;
-    const templateEntries = item.entries ?? Array.from({ length: item.sets }, () => ({ weight: item.weight, reps: item.tracking === "reps" ? item.reps : null, durationSeconds: item.tracking === "time" ? item.durationSeconds : null }));
-    const previousEntries = latestExerciseSetEntries(item.exerciseId, item.exerciseName, phase, history);
+  const matches = matchTemplateItems(workout, template);
+  for (const [index, { item, phase, existing }] of matches.entries()) {
+    if (existing) continue;
+    const templateEntries = templateDoses(item);
+    const previousEntries = item.entries ? null : latestExerciseSetEntries(item.exerciseId, item.exerciseName, phase, history);
     const entries = previousEntries?.map((entry, index) => ({
       weight: entry.weight,
       reps: item.tracking === "reps" ? entry.reps ?? templateEntries[index]?.reps ?? item.reps : null,
       durationSeconds: item.tracking === "time" ? entry.durationSeconds ?? templateEntries[index]?.durationSeconds ?? item.durationSeconds : null,
     })) ?? templateEntries;
     const next: WorkoutItem = { instanceId: crypto.randomUUID(), exerciseId: item.exerciseId, exerciseName: item.exerciseName,
-      bodyPart: item.bodyPart, tracking: item.tracking, restSeconds: item.restSeconds, phase, note: item.note, templateName: template.name,
+      bodyPart: item.bodyPart, tracking: item.tracking, restSeconds: item.restSeconds, phase, note: item.note, templateName: template.name, templateId: template.id,
       entries: entries.map(entry => ({ ...entry, id: crypto.randomUUID(), completed: false })) };
     const rank = { warmup: 0, main: 1, cooldown: 2 };
-    const insertion = result.findIndex(existing => rank[existing.phase ?? "main"] > rank[phase]);
+    const keepOrder = !template.builtIn && !!item.entries;
+    const nextExisting = matches.slice(index + 1).find(match => (keepOrder || match.phase === phase) && match.existing)?.existing;
+    const insertion = result.findIndex(candidate => candidate === nextExisting || (!keepOrder && rank[candidate.phase ?? "main"] > rank[phase]));
     result.splice(insertion < 0 ? result.length : insertion, 0, next);
   }
   return result;
@@ -34,10 +84,10 @@ export function templateItems(workout: WorkoutDraft): WorkoutTemplateItem[] {
     tracking: item.tracking, restSeconds: item.restSeconds, phase: item.phase, note: item.note, sets: item.entries.length,
     weight: item.entries[0]?.weight ?? null, reps: item.tracking === "reps" ? item.entries[0]?.reps ?? 10 : null,
     durationSeconds: item.tracking === "time" ? item.entries[0]?.durationSeconds ?? 30 : null,
-    entries: item.entries.map(({ weight, reps, durationSeconds }) => ({ weight, reps, durationSeconds })) }));
+    entries: item.entries.map(({ id: _id, completed: _completed, ...dose }) => dose) }));
 }
 
 export function remainingWorkout(workout: WorkoutDraft, now = new Date().toISOString(), savedEntryIds?: Set<string>): WorkoutDraft {
-  return { ...workout, checkoutRequestId: undefined, startedAt: now, trainingStartedAt: null, updatedAt: now,
+  return { ...workout, checkoutRequestId: undefined, activeItemKey: undefined, startedAt: now, trainingStartedAt: null, updatedAt: now,
     items: workout.items.map(item => ({ ...item, entries: item.entries.filter(entry => savedEntryIds ? !savedEntryIds.has(entry.id) : !entry.completed) })).filter(item => item.entries.length > 0) };
 }

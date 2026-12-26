@@ -1,0 +1,178 @@
+/* Keep the set, current timer and its next action readable from a distance. */
+.active-workout-page { --rail-width: 760px; --dock-space: calc(92px + var(--safe-bottom)); padding-bottom: 0; }
+.active-workout-page.with-countdown { --dock-space: calc(176px + var(--safe-bottom)); }
+.active-workout-header { height: 68px; padding-inline: max(16px, calc((100% - var(--rail-width)) / 2)); }
+.active-workout-header > strong { text-align: center; font-size: 19px; }
+.active-workout-header .active-workout-plan { justify-self: end; }
+.active-workout-header button, .active-workout-header .active-workout-plan { padding: 0 6px; gap: 5px; background: white; color: var(--ink); border: none; font-size: 15px; }
+.active-workout-header .active-workout-plan:hover { background: var(--cloud); }
+.active-workout-main { width: min(var(--rail-width), calc(100% - 36px)); padding-block: 22px var(--dock-space); }
+.active-workout-main :is(button, input, textarea) { scroll-margin-bottom: var(--dock-space); }
+.active-workout-title { gap: 10px; padding-bottom: 12px; align-items: center; }
+.active-workout-title span, .active-next > span { font-size: 14px; color: var(--muted); }
+.active-workout-title h1, .interval-title h1 { margin: 5px 0 0; font-weight: 850; letter-spacing: -.04em; font-size: clamp(32px, 5vw, 52px); line-height: 1.22; }
+.active-workout-title > strong, .interval-title > strong {
+  flex: none; background: var(--ink); color: white; padding: 7px 9px; font-size: 15px; line-height: 1.35;
+}
+.active-workout-title, .active-next, .interval-session, .training-context-note, .session-note-field { overflow-wrap: anywhere; }
+.active-context-actions { margin: 10px 0; justify-content: flex-start; }
+.active-context-actions button { padding: 8px 12px; }
+.set-editor__heading, .set-editor__row { grid-template-columns: 36px minmax(0,1fr) minmax(0,1fr) 88px 44px; padding: 8px 0; font-size: 14px; }
+.set-editor__heading { font-weight: 650; }
+.set-editor__row strong { font-size: 18px; }
+.set-editor .set-editor__row > .set-editor__complete, .set-editor .set-editor__row.is-complete > .set-editor__complete { min-height: 48px; font-size: 15px; font-weight: 750; padding: 4px; }
+.set-editor .set-editor__row.is-complete > .set-editor__complete { background: var(--active); color: var(--ink); border-color: transparent; }
+.set-editor .set-editor__tools { display: contents; }
+.set-editor .set-editor__tools .set-editor__delete { grid-column: -2/-1; grid-row: 1; width: 44px; height: 44px; padding: 0; border: 0; color: var(--muted); background: white; }
+.set-editor .set-editor__tools .set-editor__timer { grid-column: 2/-2; font-size: 14px; color: var(--ink); }
+.set-editor--timed .set-editor__heading, .set-editor--timed .set-editor__row { grid-template-columns: 36px minmax(0,1fr) 90px 44px; }
+.set-editor__row input { font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; appearance: textfield; }
+.set-editor__row input::placeholder { font-weight: 400; font-size: 14px; }
+.set-editor__row input::-webkit-inner-spin-button { appearance: none; }
+.set-editor > p { color: var(--muted); font-size: 13px; margin: 10px 0; }
+.active-workout-main .add-set-button { font-size: 15px; margin: 0; }
+.session-note-field { margin-block: 12px; padding: 12px; background: white; }
+.session-note-field textarea { min-height: 48px; height: 48px; font-size: 16px; }
+.session-note-field textarea:focus, .session-note-field textarea:not(:placeholder-shown) { height: 92px; }
+.session-note-field:not(:focus-within) .session-note-field__count { display: none; }
+.active-next { margin: 18px 0; }
+.active-next > p { margin: 6px 0; color: var(--muted); line-height: 1.6; font-size: 15px; }
+.active-next button small { font-size: 14px; }
+.training-dock, .interval-actions {
+  position: fixed; z-index: 50; inset: auto 0 0; padding-bottom: var(--safe-bottom);
+  background: white; border-top: 1px solid var(--line); color: var(--ink);
+}
+.training-dock-row, .training-countdown {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px max(16px, calc((100% - 760px) / 2)); font-variant-numeric: tabular-nums;
+}
+.training-dock-row > span { display: grid; gap: 2px; margin-right: auto; }
+.training-dock-row small { font-size: 13px; color: var(--muted); }
+.training-dock-row strong { font-size: 19px; }
+.training-dock-row button, .interval-actions > button {
+  font-size: 16px; font-weight: 750; border: 1px solid var(--ink); min-height: 52px; background: var(--ink);
+  color: white; padding: 6px 22px; display: flex; justify-content: center; align-items: center; gap: 6px;
+}
+.training-dock-row button:disabled, .interval-actions > button:disabled { opacity: .45; }
+.training-dock-row .advance { background: white; color: var(--ink); }
+.training-countdown { color: var(--ink); background: var(--active); min-height: 74px; }
+.countdown-info { display: flex; gap: 16px; align-items: center; min-width: 0; }
+.countdown-info > strong { font-size: clamp(35px, 5vw, 48px); line-height: 1.05; letter-spacing: -.04em; white-space: nowrap; }
+.countdown-info > div { display: grid; min-width: 0; gap: 2px; }
+.countdown-info span { font-size: 14px; font-weight: 800; }
+.countdown-info small { font-size: 13px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.countdown-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.countdown-actions button {
+  min-width: 44px; height: 44px; padding: 0 8px; display: grid; place-items: center;
+  border: 1px solid var(--ink); background: transparent; color: var(--ink); font-weight: 750; font-size: 15px;
+}
+.countdown-actions .countdown-next { background: var(--ink); color: white; }
+
+/* Cardio intervals use the time axis for segment widths. */
+.cardio-page { --rail-width: 640px; }
+.interval-session { max-width: var(--rail-width); width: calc(100% - 40px); margin: auto; padding: 18px 0 calc(100px + var(--safe-bottom)); font-variant-numeric: tabular-nums; }
+.interval-session:has(.training-countdown) { padding-bottom: calc(236px + var(--safe-bottom)); }
+.interval-plan-name { font-size: 14px; color: var(--muted); font-weight: 700; }
+.interval-title, .interval-display > div:first-child, .interval-progress, .interval-tools, .interval-next, .interval-hint {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.interval-title { margin: 8px 0 16px; }
+.interval-title h1 { margin: 0; }
+.interval-display { color: var(--ink); background: var(--active); padding: clamp(14px, 2.4vw, 24px); }
+.interval-display > div:first-child { font-size: 15px; font-weight: 750; }
+.interval-display > strong { display: block; font-size: clamp(62px, 20vw, 100px); font-weight: 800; letter-spacing: -.07em; margin-block: 10px 14px; line-height: 1.05; }
+.interval-numbers { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); border-top: 1px solid #1116; padding-top: 12px; }
+.interval-numbers > span { font-size: 14px; font-weight: 750; }
+.interval-numbers > span + span { border-left: 1px solid #1116; padding-left: 16px; }
+.interval-numbers b { display: block; font-size: clamp(29px, 10vw, 45px); line-height: 1.18; margin-top: 4px; }
+.interval-numbers small { font-size: 16px; }
+.interval-chart { display: flex; align-items: flex-end; gap: 4px; margin-top: 14px; border-bottom: 1px solid #999; overflow: hidden; }
+.interval-chart > span { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex-basis: 0; font-size: 13px; color: var(--muted); text-align: center; font-weight: 700; white-space: nowrap; }
+.interval-chart i { background: #dfe1dd; min-width: 1px; }
+.interval-chart [data-current="true"] { color: var(--ink); font-weight: 850; }
+.interval-chart [data-current="true"] i { background: var(--ink); }
+.interval-progress { margin-top: 6px; color: var(--muted); font-size: 13px; }
+.interval-note { margin: 14px 0; font-size: 16px; line-height: 1.55; white-space: pre-line; }
+.interval-hint { margin: 8px 0; font-size: 13px; font-weight: 600; }
+.interval-hint button, .interval-edit button:not(.primary-button), .interval-tools button {
+  display: inline-flex; gap: 6px; min-height: 44px; border: 1px solid var(--line); background: white; align-items: center; justify-content: center;
+  padding: 5px 10px; font-size: 14px; font-weight: 700;
+}
+.interval-hint button { flex-shrink: 0; }
+.interval-next { padding-block: 14px; border-block: 1px solid var(--line); margin-top: 12px; }
+.interval-next span { font-size: 14px; font-weight: 700; color: var(--muted); }
+.interval-next strong { display: block; margin-top: 4px; font-size: 17px; color: var(--ink); }
+.interval-next b { flex: none; font-size: 20px; }
+.interval-tools button { border: none; padding-inline: 0; color: var(--muted); }
+.interval-tools button:disabled { opacity: .5; }
+.interval-session textarea { width: 100%; margin-bottom: 14px; border: 1px solid var(--line); padding: 10px; }
+.interval-edit { margin-block: 10px; display: grid; gap: 10px; }
+.interval-actions { display: flex; gap: 8px; flex-wrap: wrap; padding: 12px max(20px, calc((100% - var(--rail-width)) / 2)) max(16px, var(--safe-bottom)); }
+.interval-actions:has(.training-countdown) { padding-top: 0; }
+.interval-actions .training-countdown { flex: 1 1 100%; padding-inline: 12px; }
+.interval-actions > button { background: white; color: var(--ink); padding-inline: 12px; }
+.interval-actions .interval-primary { flex: 1; min-height: 56px; background: var(--ink); color: white; font-size: 18px; }
+
+@media (max-width: 620px) {
+  .active-workout-header { height: 60px; padding-inline: 10px; }
+  .active-workout-header button, .active-workout-header .active-workout-plan { font-size: 14px; }
+  .active-workout-header > strong { font-size: 16px; }
+  .set-editor .set-editor__heading, .set-editor .set-editor__row { grid-template-columns: 28px minmax(0,1.3fr) minmax(0,1fr) 68px 44px; gap: 6px; }
+  .set-editor.set-editor--timed .set-editor__heading, .set-editor.set-editor--timed .set-editor__row { grid-template-columns: 28px minmax(0,1fr) 76px 44px; }
+  .active-workout-main { padding-top: 16px; }
+  .active-workout-main .session-note-field > span { flex-direction: row; gap: 8px; align-items: center; }
+  .active-workout-page.with-countdown { --dock-space: calc(212px + var(--safe-bottom)); }
+  .training-countdown { flex-direction: column; align-items: stretch; gap: 8px; padding-block: 8px; }
+  .countdown-info > strong { font-size: 40px; }
+  .countdown-actions > button:not(:last-child) { flex: 1; }
+  .training-dock-row { gap: 6px; padding-inline: 12px; }
+  .training-dock-row button { padding: 5px 12px; font-size: 15px; min-height: 48px; }
+  .interval-session { padding-top: 14px; }
+  .interval-actions > button { padding-inline: 10px; font-size: 15px; }
+  .interval-actions .interval-primary { font-size: 17px; }
+}
+@media (max-width: 365px) {
+  .active-workout-header { padding-inline: 5px; }
+  .active-workout-main { width: calc(100% - 24px); }
+  .set-editor .set-editor__heading, .set-editor .set-editor__row { grid-template-columns: 24px minmax(0,1.3fr) minmax(0,1fr) 62px 44px; gap: 4px; }
+  .set-editor__row input::placeholder { font-size: 12px; }
+  .training-dock-row button { padding-inline: 8px; font-size: 14px; }
+  .training-dock-row small { font-size: 12px; }
+  .interval-session { width: calc(100% - 24px); }
+  .interval-actions { padding-inline: 12px; gap: 6px; }
+  .interval-actions > button { padding-inline: 7px; }
+  .interval-actions .interval-primary { font-size: 16px; }
+  .interval-numbers > span + span { padding-left: 10px; }
+}
+@media (min-width: 761px) and (max-width: 965px) {
+  .exercise-detail .set-editor .set-editor__heading, .exercise-detail .set-editor .set-editor__row { grid-template-columns: 26px minmax(0,1.3fr) minmax(0,1fr) 66px 44px; gap: 4px; }
+  .exercise-detail .set-editor.set-editor--timed .set-editor__heading, .exercise-detail .set-editor.set-editor--timed .set-editor__row { grid-template-columns: 26px minmax(0,1fr) 70px 44px; }
+}
+@media (max-height: 700px) {
+  .interval-session { padding-top: 8px; }
+  .interval-display { padding-block: 10px; }
+  .interval-display > strong { font-size: 58px; margin-block: 4px; }
+  .interval-title { margin-block: 4px 8px; }
+  .interval-numbers { padding-top: 6px; }
+  .interval-numbers b { font-size: 30px; }
+  .interval-chart { margin-top: 6px; }
+  .interval-note, .interval-next { font-size: 14px; margin-block: 6px; }
+  .interval-next { padding-block: 6px; }
+  .interval-next strong { font-size: 15px; }
+  .interval-actions { padding-block: 6px max(6px, var(--safe-bottom)); }
+  .interval-actions .interval-primary { min-height: 50px; }
+}
+@media (min-width: 621px) and (max-height: 520px) {
+  .active-workout-header { height: 48px; }
+  .interval-session { max-width: 940px; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); column-gap: 20px; align-content: start; }
+  .interval-session > * { grid-column: 2; }
+  .interval-session :is(.interval-title, .interval-plan-name, .interval-display) { grid-column: 1; }
+  .interval-session .interval-display { grid-row: 3 / span 4; align-self: start; }
+  .interval-session .interval-chart { grid-row: 1 / span 2; margin-top: 0; }
+  .interval-session .interval-progress { margin-top: 4px; }
+  .interval-session .interval-note { line-height: 1.4; }
+  .interval-session .interval-next { margin-top: 4px; padding-block: 4px; }
+  .interval-actions { padding-block: 4px; }
+  .training-dock-row, .training-countdown { padding-block: 5px; min-height: 54px; }
+  .training-dock-row button { min-height: 44px; }
+}

@@ -1,3 +1,4 @@
+import { describeExercise, describeSet } from "../src/lib/recordDisplay";
 import type { CheckinRecord } from "./types";
 
 const modeLabels = {
@@ -25,11 +26,11 @@ export async function sendCheckinWebhook(env: Env, checkin: CheckinRecord): Prom
         .map((exercise) => {
           const entries = exercise.entries?.filter((entry) => entry.completed).slice(0, 4) ?? [];
           const detail = entries.length > 0
-            ? entries.map((entry) => entry.durationSeconds ? `${entry.durationSeconds}秒` : `${entry.weight ?? 0}kg×${entry.reps ?? 0}`).join(" / ")
-            : `${exercise.sets} 組 × ${exercise.reps} 次 @ ${exercise.weight} kg`;
+            ? entries.map(entry => describeSet(entry, exercise.exerciseId)).join(" / ")
+            : describeExercise(exercise);
           return `• ${escapeMarkdown(exercise.name)} — ${detail}`;
         })
-        .join("\n"),
+        .join("\n").slice(0, 1024),
     });
   }
 

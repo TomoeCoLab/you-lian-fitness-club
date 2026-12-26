@@ -5,7 +5,7 @@ import { findSubmission, SubmissionConflict } from "./checkins";
 import { deliverNotification, listNotifications, retryNotifications } from "./notifications";
 import { assertSameOrigin, json } from "./http";
 import { reservePhotoRead, reservePhotoUpload } from "./r2-quota";
-import { createTemplate, deleteTemplate, listTemplates, parseTemplateInput } from "./templates";
+import { createTemplate, deleteTemplate, listTemplates, parseTemplateInput, updateTemplate } from "./templates";
 import { createCustomExercise, listCustomExercises, parseCustomExercise } from "./custom-exercises";
 import { publicAiResponse } from './ai-docs';
 
@@ -96,6 +96,18 @@ async function handleApi(request: Request, env: Env, ctx: ExecutionContext): Pro
     if (reaction === undefined) return json({ error: "Invalid reaction" }, 400);
     const reactions = await setReaction(env, user.id, decodeURIComponent(reactionMatch[1]), reaction);
     return reactions ? json({ reactions }) : json({ error: "Check-in not found" }, 404);
+  }
+
+  if (request.method === "PUT" && url.pathname.startsWith("/api/templates/")) {
+    if (!assertSameOrigin(request)) return json({ error: "Invalid origin" }, 403);
+    const templateId = decodeURIComponent(url.pathname.slice("/api/templates/".length));
+    const body = await request.json<{ updatedAt?: string }>().catch(() => null);
+    const input = parseTemplateInput(body);
+    if (!input || typeof body?.updatedAt !== "string" || !Number.isFinite(new Date(Date.parse(body.updatedAt) + 1).getTime())) {
+      return json({ error: "請檢查課表名稱、組數和每組數值。" }, 400);
+    }
+    const template = await updateTemplate(env, user.id, templateId, body.updatedAt, input);
+    return template ? json({ template }) : json({ error: "原課表已變更或刪除，請另存副本或重新整理。" }, 409);
   }
 
   if (request.method === "DELETE" && url.pathname.startsWith("/api/templates/")) {

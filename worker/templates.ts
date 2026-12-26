@@ -1,3 +1,4 @@
+import { readCardio } from "../src/lib/cardio";
 import type { WorkoutTemplateItem, WorkoutTemplateRecord } from "./types";
 
 type TemplateRow = {
@@ -45,7 +46,9 @@ function parseTemplateItem(value: unknown): WorkoutTemplateItem | null {
       const weight = nullableNumber(set.weight, 0, 1000), reps = nullableNumber(set.reps, 1, 1000), durationSeconds = nullableNumber(set.durationSeconds, 1, 86400);
       if (weight === undefined || reps === undefined || durationSeconds === undefined ||
         (tracking === "reps" && (reps === null || !Number.isInteger(reps))) || (tracking === "time" && (durationSeconds === null || !Number.isInteger(durationSeconds)))) return null;
-      entries.push({ weight, reps: tracking === "reps" ? reps : null, durationSeconds: tracking === "time" ? durationSeconds : null });
+      const metrics = readCardio(set, tracking === "time");
+      if (!metrics) return null;
+      entries.push({ ...metrics, weight, reps: tracking === "reps" ? reps : null, durationSeconds: tracking === "time" ? durationSeconds : null });
     }
   }
   return {
@@ -114,4 +117,17 @@ export async function deleteTemplate(env: Env, userId: string, templateId: strin
   const result = await env.DB.prepare("DELETE FROM workout_templates WHERE id = ? AND user_id = ?")
     .bind(templateId, userId).run();
   return result.meta.changes > 0;
+}
+
+/** A stale editor must not overwrite changes made on another device. */
+export async function updateTemplate(
+  env: Env, userId: string, id: string, expected: string, input: { name: string; items: WorkoutTemplateItem[] },
+): Promise<WorkoutTemplateRecord | null> {
+  const now = new Date(Math.max(Date.now(), (Date.parse(expected) || 0) + 1)).toISOString();
+  const row = await env.DB.prepare(
+    `UPDATE workout_templates SET name = ?, items_json = ?, updated_at = ?
+     WHERE id = ? AND user_id = ? AND updated_at = ?
+     RETURNING id, name, items_json, created_at, updated_at`,
+  ).bind(input.name, JSON.stringify(input.items), now, id, userId, expected).first<TemplateRow>();
+  return row ? mapTemplate(row) : null;
 }

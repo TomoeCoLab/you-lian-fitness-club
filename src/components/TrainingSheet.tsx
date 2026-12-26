@@ -1,8 +1,10 @@
+import { useDialogBack } from "../lib/useDialogBack";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 
 /** Native top-layer dialog keeps nested instruction sheets and focus isolated. */
 export function TrainingSheet({ title, onClose, children, className = "" }: { title: string; onClose: () => void; children: ReactNode; className?: string }) {
+  useDialogBack(onClose);
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const close = useRef(onClose);
@@ -11,12 +13,12 @@ export function TrainingSheet({ title, onClose, children, className = "" }: { ti
     const dialog = ref.current;
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     dialog?.showModal();
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    dialog?.scrollTo({ top: 0 });
+    document.body.classList.add("sheet-open");
     return () => {
       dialog?.close();
-      document.body.style.overflow = overflow;
-      if (previous?.isConnected) previous.focus();
+      if (!document.querySelector("dialog[open]")) document.body.classList.remove("sheet-open");
+      if (previous?.isConnected) previous.focus({ preventScroll: true });
     };
   }, []);
   return <dialog ref={ref} className={`training-sheet ${className}`} aria-labelledby={titleId}

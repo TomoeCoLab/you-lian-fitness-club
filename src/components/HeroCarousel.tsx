@@ -9,6 +9,12 @@ const slides = [
 ] as const;
 
 export function HeroCarousel() {
+  const [returning] = useState(() => {
+    try { return sessionStorage.getItem("you-lian:visited") === "1"; } catch { return false; }
+  });
+  useEffect(() => {
+    try { sessionStorage.setItem("you-lian:visited", "1"); } catch { /* Optional layout preference. */ }
+  }, []);
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const pausedByInteraction = useRef(false);
@@ -29,7 +35,7 @@ export function HeroCarousel() {
 
   return (
     <section
-      className="hero"
+      className={returning ? "hero hero--compact" : "hero"}
       aria-roledescription="輪播"
       aria-label="YOU LIAN 訓練影像"
       onMouseEnter={pauseTemporarily}
@@ -53,7 +59,7 @@ export function HeroCarousel() {
           />
         ))}
       </div>
-      <h1>今天，有練。</h1>
+      <h1>今天，<span>有練。</span></h1>
       <div className="hero__controls">
         <button onClick={() => move(-1)} aria-label="上一張訓練照片"><ChevronLeft size={21} /></button>
         <div className="hero__dots" aria-label="選擇訓練照片">

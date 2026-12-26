@@ -48,6 +48,10 @@ export function ActivityRail({ date, checkins, localOnly = false, onReact }: Act
             const latestPhoto = [...sessions].reverse().find((session) => session.photoUrl)?.photoUrl ?? null;
             const totalMinutes = sessions.reduce((total, session) => total + (session.durationMinutes ?? 0), 0);
             const labels = [...new Set(sessions.map((session) => session.workoutType ?? modeLabel[session.mode]))];
+            const movements = [...new Set(sessions.flatMap(session => session.exercises.map(item => item.name)))];
+            const summary = movements.length
+              ? movements.slice(0, 2).join("、") + (movements.length > 2 ? `等 ${movements.length} 個動作` : "")
+              : sessions.find(session => session.note?.trim())?.note || new Date(first.createdAt).toLocaleTimeString("zh-TW", { timeZone: "Asia/Taipei", hour: "2-digit", minute: "2-digit" });
             return (
               <article className="activity-row" key={first.user.id}>
                 <button className="activity-row__trigger" onClick={() => setActiveUserId(first.user.id)} aria-label={`查看 ${first.user.displayName} 的 ${sessions.length} 場訓練`}>
@@ -55,7 +59,7 @@ export function ActivityRail({ date, checkins, localOnly = false, onReact }: Act
                   <div className="activity-row__body">
                     <strong>{first.user.displayName}</strong>
                     <span>{labels.join(" · ")}</span>
-                    <p>{sessions.length > 1 ? `今天累積 ${sessions.length} 場訓練` : "查看完整訓練內容"}</p>
+                    <p>{sessions.length > 1 && totalMinutes > 0 ? `${sessions.length} 場 · ` : ""}{summary}</p>
                   </div>
                   <div className="activity-row__meta">
                     <span>{totalMinutes ? `${totalMinutes} 分鐘` : `${sessions.length} 場`}</span>

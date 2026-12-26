@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useMemo } from "react";
 import type { Checkin } from "../types";
-import { calendarDays, formatMonth } from "../lib/date";
+import { calendarDays, formatMonth, todayKey } from "../lib/date";
 import { Avatar } from "./Avatar";
 
 type CalendarProps = {
@@ -37,6 +37,7 @@ export function Calendar({
     return map;
   }, [checkins]);
 
+  const today = todayKey();
   return (
     <section className="calendar" aria-label={formatMonth(month)}>
       <header className="calendar__header">
@@ -65,7 +66,8 @@ export function Calendar({
               key={day.key}
               onClick={() => onSelectDate(day.key)}
               aria-label={`${day.key}，${dayUsers.length} 人、${sessionCount} 場訓練`}
-              aria-current={selected ? "date" : undefined}
+              aria-current={day.key === today ? "date" : undefined}
+              aria-pressed={selected}
             >
               <span className="calendar-day__number">{day.dayNumber}</span>
               {dayUsers.length > 0 ? (
@@ -76,6 +78,7 @@ export function Calendar({
                       {sessions.length > 1 ? <span className="calendar-day__count">×{sessions.length}</span> : null}
                     </span>
                   ))}
+                  {dayUsers.length > 1 && <span className="calendar-day__others">+{dayUsers.length - 1}</span>}
                   {dayUsers.length > 3 ? <span className="calendar-day__more">+{dayUsers.length - 3}</span> : null}
                 </span>
               ) : null}

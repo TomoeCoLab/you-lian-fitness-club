@@ -44,3 +44,11 @@ git push origin main --follow-tags
 4. 使用 repository secret `DISCORD_RELEASE_WEBHOOK_URL` 發送至 Discord `release-notes` 頻道。
 
 Webhook 必須在 Discord 頻道 `1547308531210920057` 中建立；不同頻道的 webhook 無法只靠 channel ID 轉送。
+
+## 5. 驗收發佈結果
+
+`npm run deploy` 只會更新 Cloudflare。推送後請核對下列結果，再回報正式發佈完成。
+
+1. 確認 GitHub 上的版本 tag 指向已驗收的 commit，Release 內文與該版 `CHANGELOG.md` 一致。
+2. 檢查對應的 Release 工作流程。確認「通知 Discord release-notes」步驟成功，且日誌有該版本的訊息編號。腳本會先核對頻道，再要求 Discord 回傳已建立的訊息。
+3. 若送出後未取得回執，先到 `release-notes` 查詢版本號，避免重複公告。補發公告不需要重新部署 Cloudflare。

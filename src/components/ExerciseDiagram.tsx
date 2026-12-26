@@ -10,7 +10,7 @@ function guideImageFor(exerciseId: GuideExercise["id"]) {
 }
 
 export function ExerciseDiagram({ exercise }: { exercise: GuideExercise }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<"steps" | "image" | null>(null);
   const asset = (guideAssets as Record<string, { preview: string; full: string; width: number; height: number }>)[exercise.id];
   const guideImage = asset?.full ?? guideImageFor(exercise.id);
 
@@ -26,11 +26,11 @@ export function ExerciseDiagram({ exercise }: { exercise: GuideExercise }) {
         <strong>動作分解圖</strong>
         <span>AI 輔助圖解 · 份量以本次課表為準</span>
       </div>
-      <button onClick={() => setOpen(true)} aria-label={`開啟${exercise.name}完整大圖`}>
-        步驟／大圖
+      <button onClick={() => setOpen("steps")} aria-label={`查看${exercise.name}文字步驟`}>
+        看步驟
       </button>
     </div>
-    <button className="exercise-infographic__image-link" onClick={() => setOpen(true)} aria-label={`放大${exercise.name}圖解`}>
+    <button className="exercise-infographic__image-link" onClick={() => setOpen("image")} aria-label={`開啟${exercise.name}完整大圖`}>
       <img
         src={asset?.preview ?? guideImage}
         width={asset?.width ?? 1448}
@@ -40,5 +40,5 @@ export function ExerciseDiagram({ exercise }: { exercise: GuideExercise }) {
         decoding="async"
       />
     </button>
-  </section>{open ? <DiagramViewer src={guideImage} title={exercise.name} instructions={exercise.instructions} cues={exercise.cues} onClose={() => setOpen(false)} /> : null}</>;
+  </section>{open ? <DiagramViewer steps={open === "steps"} src={guideImage} title={exercise.name} instructions={exercise.instructions} cues={exercise.cues} onClose={() => setOpen(null)} /> : null}</>;
 }

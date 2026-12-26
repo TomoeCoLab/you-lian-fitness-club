@@ -1,3 +1,6 @@
+import { fourWeeks, startOfReport } from "../src/lib/fourWeeks";
+import { todayKey } from "../src/lib/date";
+import { readCardio } from "../src/lib/cardio";
 import type { CheckinInput, CheckinMode, CheckinRecord, Exercise, ExerciseSetEntry, ReactionKind, ReactionSummary, SessionUser } from "./types";
 
 type CheckinRow = {
@@ -66,7 +69,9 @@ function parseExerciseEntry(value: unknown): ExerciseSetEntry | null {
   const durationSeconds = nullableInteger(item.durationSeconds, 1, 86400);
   if (!id || weight === undefined || reps === undefined || durationSeconds === undefined || typeof item.completed !== "boolean") return null;
   if (reps === null && durationSeconds === null) return null;
-  return { id, weight, reps, durationSeconds, completed: item.completed };
+  const metrics = readCardio(item, durationSeconds != null);
+  if (!metrics) return null;
+  return { id, weight, reps, durationSeconds, completed: item.completed, ...metrics };
 }
 
 function parseExercise(value: unknown): Exercise | null {
@@ -74,7 +79,7 @@ function parseExercise(value: unknown): Exercise | null {
   const item = value as Record<string, unknown>;
   const name = nullableText(item.name, 50);
   const sets = nullableInteger(item.sets, 1, 100);
-  const weight = typeof item.weight === "number" && item.weight >= 0 && item.weight <= 1000 ? item.weight : undefined;
+  const weight = nullableNumber(item.weight, 0, 1000);
   const reps = nullableInteger(item.reps, 1, 1000);
   if (!name || sets === null || sets === undefined || weight === undefined || reps === null || reps === undefined) return null;
   const phase = item.phase === undefined ? undefined : ["warmup", "main", "cooldown"].includes(String(item.phase)) ? item.phase as Exercise["phase"] : null;
@@ -232,8 +237,8 @@ export async function listUserHistory(env: Env, userId: string, limit = 120): Pr
   return addReactionSummaries(env, result.results.map(mapRow), userId);
 }
 
-export async function getProgressOverview(env: Env, userId: string) {
-  const [totals, sets, favorite] = await Promise.all([
+export async function getProgressOverview(env: Env, userId: string, today = todayKey()) {
+  const [totals, sets, favorite, recent] = await Promise.all([
     env.DB.prepare("SELECT COUNT(*) AS sessionCount, COUNT(DISTINCT checkin_date) AS trainingDays, COALESCE(SUM(duration_minutes), 0) AS totalMinutes FROM checkins WHERE user_id = ?").bind(userId).first<{ sessionCount: number; trainingDays: number; totalMinutes: number }>(),
     env.DB.prepare(`SELECT COALESCE(SUM(CASE WHEN json_type(e.value, '$.entries') = 'array'
       THEN (SELECT COUNT(*) FROM json_each(e.value, '$.entries') s WHERE json_extract(s.value, '$.completed') = 1)
@@ -241,8 +246,14 @@ export async function getProgressOverview(env: Env, userId: string) {
       FROM checkins c, json_each(c.exercises_json) e WHERE c.user_id = ?`).bind(userId).first<{ totalSets: number }>(),
     env.DB.prepare(`SELECT json_extract(e.value, '$.name') AS name FROM checkins c, json_each(c.exercises_json) e
       WHERE c.user_id = ? GROUP BY name ORDER BY COUNT(*) DESC, name ASC LIMIT 1`).bind(userId).first<{ name: string }>(),
+    env.DB.prepare(`SELECT checkin_date, duration_minutes, exercises_json FROM checkins
+      WHERE user_id = ? AND checkin_date BETWEEN ? AND ? ORDER BY checkin_date DESC`)
+      .bind(userId, startOfReport(today), today).all<Pick<CheckinRow, "checkin_date" | "duration_minutes" | "exercises_json">>(),
   ]);
-  return { sessionCount: totals?.sessionCount ?? 0, trainingDays: totals?.trainingDays ?? 0, totalMinutes: totals?.totalMinutes ?? 0, totalSets: sets?.totalSets ?? 0, favorite: favorite?.name ?? "尚無資料" };
+  const report = fourWeeks(recent.results.map(row => ({
+    date: row.checkin_date, durationMinutes: row.duration_minutes, exercises: parseExercises(row.exercises_json),
+  })), today);
+  return { recent: report, sessionCount: totals?.sessionCount ?? 0, trainingDays: totals?.trainingDays ?? 0, totalMinutes: totals?.totalMinutes ?? 0, totalSets: sets?.totalSets ?? 0, favorite: favorite?.name ?? "尚無資料" };
 }
 
 export function parseReaction(value: unknown): ReactionKind | null | undefined {

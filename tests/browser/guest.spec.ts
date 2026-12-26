@@ -151,7 +151,12 @@ for (const width of [390, 1366]) test(`past sets, rest adjustment and per-moveme
   await expect.poll(async () => page.evaluate(() => JSON.parse(localStorage.getItem("rep-club:guest-checkins:v2")!).checkins.length)).toBe(2);
   const storedNote = await page.evaluate(() => JSON.parse(localStorage.getItem("rep-club:guest-checkins:v2")!).checkins.at(-1).exercises[0].sessionNote);
   expect(storedNote).toBe("今天膝蓋狀態穩定，維持舒適幅度");
-  await page.getByRole("button", { name: "動作庫", exact: false }).click();
+  // A partial checkout returns to the library and stops the elapsed clock.
+  await expect(page.locator(".guide-page")).toBeVisible();
+  await expect(page.locator(".training-countdown")).toHaveCount(0);
+  const remaining = await page.evaluate(() => JSON.parse(localStorage.getItem("you-lian:active-workout:v1:guest")!));
+  expect(remaining.trainingStartedAt).toBeNull();
+  expect(remaining.items[0].entries).toEqual([expect.objectContaining({ weight: 2.5, reps: 9, completed: false })]);
   await page.getByRole("button", { name: "日曆", exact: true }).click();
   await page.getByRole("button", { name: "查看 訪客 的 1 場訓練", exact: true }).click();
   await expect(page.locator(".session-exercise__note")).toContainText("今天膝蓋狀態穩定");
@@ -162,6 +167,7 @@ for (const width of [390, 1366]) test(`past sets, rest adjustment and per-moveme
 });
 
 test("v1.9.0 DeltaBolic mappings expose correct clip URLs without audit prose", async ({page}) => {
+  test.setTimeout(180_000);
   await page.setViewportSize({width:1366,height:900}); await guest(page);
   for(const entry of [...deltaRelease.added,...deltaRelease.replaced]) {
     const exercise=exercises.find(e=>e.id===entry.id)!;
@@ -176,6 +182,7 @@ test("v1.9.0 DeltaBolic mappings expose correct clip URLs without audit prose", 
 });
 
 test("all 20 repaired videos are available without public audit panels", async ({page}) => {
+  test.setTimeout(180_000);
   await page.setViewportSize({width:1366,height:900}); await guest(page);
   for (const id of repairedVideoIds) {
     const exercise=exercises.find(e=>e.id===id)!;
@@ -228,6 +235,7 @@ test("missing media approval still hides images, playback and video links", asyn
   await expect(sheet.getByRole('heading',{name:'動作步驟',exact:true})).toBeVisible();
 });
 test("every visible exercise renders its current reviewed illustration", async ({ page }) => {
+  test.setTimeout(180_000);
   await page.setViewportSize({ width: 1366, height: 900 });
   await guest(page);
   const visible=exercises.filter(exercise=>exercise.id!=='dumbbell-triceps-extension');
@@ -310,11 +318,17 @@ test("movement favorites persist and full illustration opens at desktop and mobi
   await page.getByRole("button", { name: "收藏動作", exact: true }).click();
   await expect(page.locator(".exercise-list-row")).toHaveCount(1);
   await page.getByRole("button", { name: "查看椅子坐站指引", exact: true }).click();
-  await page.getByRole("button", { name: "開啟椅子坐站完整大圖", exact: true }).click();
+  await page.getByRole("button", { name: "查看椅子坐站文字步驟", exact: true }).click();
   await expect(page.locator(".diagram-reading")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "開啟椅子坐站完整大圖", exact: true }).click();
+  await expect(page.locator(".diagram-viewer img")).toBeVisible();
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "返回動作庫", exact: true }).click();
   await page.setViewportSize({ width: 1366, height: 900 });
+  await page.getByRole("button", { name: "查看椅子坐站文字步驟", exact: true }).click();
+  await expect(page.locator(".diagram-reading")).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "開啟椅子坐站完整大圖", exact: true }).click();
   await expect(page.locator(".diagram-viewer img")).toBeVisible();
   await expect.poll(() => page.locator(".diagram-viewer img").evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);

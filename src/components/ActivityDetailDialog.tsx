@@ -1,4 +1,6 @@
-import { Check, ChevronLeft, ChevronRight, Clock3, Dumbbell, Flame, Hand, X } from "lucide-react";
+import { useDialogBack } from "../lib/useDialogBack";
+import { describeExercise, describeSet } from "../lib/recordDisplay";
+import { Check, ChevronLeft, ChevronRight, Clock3, Dumbbell, Flame, BicepsFlexed, X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { formatSelectedDate } from "../lib/date";
@@ -34,10 +36,16 @@ function exerciseSummary(checkin: Checkin): string {
   return checkin.exercises.map((exercise) => exercise.name).join("、");
 }
 
-const reactions: Array<{ kind: ReactionKind; label: string; icon: typeof Dumbbell }> = [
-  { kind: "strong", label: "有力", icon: Dumbbell },
+function Clap({ size }: { size: number }) {
+  return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M6 16 3 9q0-2 2-1l4 5-3-8q1-2 2-1l4 7-2-6q1-2 2-1l4 8 1-3q1-1 2 0l-1 7q-3 11-12 0Z"/>
+    <path d="m16 4 1-2m2 4 2-1m-1 12 2-5"/>
+  </svg>;
+}
+const reactions: Array<{ kind: ReactionKind; label: string; icon: React.ComponentType<{ size: number }> }> = [
+  { kind: "strong", label: "有力", icon: BicepsFlexed },
   { kind: "fire", label: "燃燒", icon: Flame },
-  { kind: "clap", label: "拍手", icon: Hand },
+  { kind: "clap", label: "拍手", icon: Clap },
 ];
 
 export function ActivityDetailDialog({ sessions, onReact, onClose }: ActivityDetailDialogProps) {
@@ -47,6 +55,7 @@ export function ActivityDetailDialog({ sessions, onReact, onClose }: ActivityDet
   const dialogRef = useRef<HTMLElement>(null);
   const lightboxRef = useRef<HTMLDivElement>(null);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  useDialogBack(() => lightboxIndex == null ? onClose() : setLightboxIndex(null));
   const orderedSessions = useMemo(
     () => [...sessions].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)),
     [sessions],
@@ -66,7 +75,7 @@ export function ActivityDetailDialog({ sessions, onReact, onClose }: ActivityDet
     return () => {
       document.body.classList.remove("activity-detail-open");
       unlock();
-      previousFocus?.focus();
+      previousFocus?.focus({ preventScroll: true });
     };
   }, []);
 
@@ -147,16 +156,14 @@ export function ActivityDetailDialog({ sessions, onReact, onClose }: ActivityDet
                       {session.exercises.map((exercise, exerciseIndex) => (
                         <div className="session-exercise" key={`${session.id}-${exerciseIndex}`}>
                           <div><Dumbbell size={15} /><strong>{exercise.name}</strong></div>
+                          <span>{describeExercise(exercise)}</span>
                           {exercise.phase || exercise.note ? <p className="training-context-note">{exercise.phase ? { warmup: "熱身", main: "主訓練", cooldown: "收尾" }[exercise.phase] : ""}{exercise.note ? ` · ${exercise.note}` : ""}</p> : null}
-                          <span>{exercise.sets} 組{exercise.entries?.some(entry => entry.durationSeconds != null) ? " · 計時練習" : ` · ${exercise.weight ? `${exercise.weight} kg` : "自重"} · ${exercise.reps} 次`}</span>
                           {exercise.sessionNote ? <p className="session-exercise__note">本次備註：{exercise.sessionNote}</p> : null}
                           {exercise.entries?.length ? (
                             <ol>
-                              {exercise.entries.map((entry, entryIndex) => (
+                              {exercise.entries.filter(entry => entry.completed).map((entry, entryIndex) => (
                                 <li key={entry.id}>
-                                  第 {entryIndex + 1} 組：{entry.durationSeconds
-                                    ? `${entry.durationSeconds} 秒`
-                                    : `${entry.weight ?? 0} kg × ${entry.reps ?? 0} 次`}
+                                  第 {entryIndex + 1} 組：{describeSet(entry, exercise.exerciseId)}
                                 </li>
                               ))}
                             </ol>

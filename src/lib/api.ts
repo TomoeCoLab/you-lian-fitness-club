@@ -56,6 +56,12 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name, items }),
     }),
+  updateTemplate: ({ id, updatedAt }: WorkoutTemplate, name: string, items: WorkoutTemplateItem[]) =>
+    requestJson<{ template: WorkoutTemplate }>(`/api/templates/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, items, updatedAt }),
+    }),
   deleteTemplate: (id: string) => fetch(`/api/templates/${encodeURIComponent(id)}`, { method: "DELETE" }),
   react: (checkinId: string, reaction: ReactionKind | null) =>
     requestJson<{ reactions: ReactionSummary }>(`/api/checkins/${encodeURIComponent(checkinId)}/reaction`, {

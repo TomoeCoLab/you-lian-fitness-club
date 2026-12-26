@@ -6,6 +6,16 @@ const { version } = packageInfo;
 
 export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(version) },
+  // Keep the reviewed catalogue cacheable when only the training UI changes.
+  environments: {
+    client: {
+      build: {
+        rolldownOptions: { output: { codeSplitting: { groups: [
+          { name: "exercise-data", test: /[/\\]src[/\\]data[/\\](?:exerciseCatalog\.generated|guideAssets|contentReviews\.generated)/ },
+        ] } } },
+      },
+    },
+  },
   plugins: [react(), cloudflare(), {
     name: "release-version",
     generateBundle() { this.emitFile({ type: "asset", fileName: "version.json", source: JSON.stringify({ version }) }); },

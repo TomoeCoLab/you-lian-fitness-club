@@ -7,7 +7,7 @@ Original fitness editorial system inspired by the publicly documented Nike DESIG
 - Product character: private Discord fitness circle; athletic, candid, calm, direct.
 - Visual idea: photography speaks; the application chrome stays monochrome.
 - Canvas: pure white `#ffffff`, never cream or warm gray.
-- Ink: `#111111`; soft surface: `#f5f5f5`; dividers: `#cacacb`; muted text: `#707072`; completion: `#159447`.
+- Ink: `#111111`; soft surface: `#f5f5f5`; dividers: `#cacacb`; muted text `#59595b`, confirmation `#126c39`, error `#ae2924`. Use ink on lime `#d7ff38` for live countdowns.
 - Layout: open bands, calendar grid, divider-separated activity rows. No floating dashboard card grid.
 - Elevation: none. Use 1px dividers; no drop shadows.
 - Radius: square containers and imagery; pills only for actions and compact filters.
@@ -19,7 +19,10 @@ Original fitness editorial system inspired by the publicly documented Nike DESIG
 
 1. Desktop dashboard: quiet header, editorial hero strip, monthly calendar, selected-day friend activity rail.
 2. Check-in drawer: three selectable depths — quick, standard, detailed — with one shared submission flow.
-3. Mobile dashboard: compact hero, readable month calendar, selected-day feed, two-item bottom navigation.
+3. Mobile dashboard: compact hero, readable month calendar, selected-day feed, three-item bottom navigation up to 1024 px, including tablets and landscape phones.
+
+4. Movement library uses separate scrolling lists and instructions on larger displays. Training mode keeps the current set, countdown and next action in reach.
+5. Weekly reports compare a member’s own results over four seven-day periods. Keep training duration separate from timed exercise totals.
 
 ## Content rules
 

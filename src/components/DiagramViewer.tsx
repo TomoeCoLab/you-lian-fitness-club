@@ -1,8 +1,8 @@
 import { useRef, useState, type PointerEvent } from "react";
 import { TrainingSheet } from "./TrainingSheet";
 
-export function DiagramViewer({ src, title, instructions = [], cues = [], onClose }: { src: string; title: string; instructions?: string[]; cues?: string[]; onClose: () => void }) {
-  const [reading, setReading] = useState(() => window.matchMedia("(max-width: 760px)").matches);
+export function DiagramViewer({ src, title, instructions = [], cues = [], onClose, steps }: { steps?: boolean; src: string; title: string; instructions?: string[]; cues?: string[]; onClose: () => void }) {
+  const [reading, setReading] = useState(!!steps);
   const [view, setView] = useState({ scale: 1, x: 0, y: 0 });
   const stage = useRef<HTMLDivElement>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());

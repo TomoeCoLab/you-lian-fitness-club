@@ -1,5 +1,6 @@
-import { CalendarDays, Check, ChevronDown, Dumbbell, LogOut, NotebookTabs, Users, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { completedExercises, workoutTitle } from "./lib/recordDisplay";
+import { CalendarDays, Check, ChevronDown, CircleAlert, Dumbbell, LogOut, NotebookTabs, TabletSmartphone, Users, X, ChartNoAxesColumn } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ApiError, api } from "./lib/api";
 import { dateFromKey, dateKey, monthKey, shiftMonth, todayKey } from "./lib/date";
 import type { AppConfig, Checkin, CheckinDraft, CustomExercise, ReactionKind, User, WorkoutTemplate, WorkoutTemplateItem } from "./types";
@@ -11,12 +12,14 @@ import { CheckinDrawer } from "./components/CheckinDrawer";
 import { FriendFeed } from "./components/FriendFeed";
 import { HeroCarousel } from "./components/HeroCarousel";
 import { LoginScreen } from "./components/LoginScreen";
+import { isCardioSequence } from "./lib/cardio";
 import { StaleWorkoutDialog } from "./components/StaleWorkoutDialog";
-import { TrainingGuide } from "./components/TrainingGuide";
+import { TrainingGuide, type GuidePosition } from "./components/TrainingGuide";
 import { DataManagementDialog } from "./components/DataManagementDialog";
-import guideAssets from "./data/guideAssets.json";
-import { contentReviews } from "./data/contentReviews.generated";
-import { diagramNeedsReplacement } from "./lib/contentAudit";
+import { TodayTraining } from "./components/TodayTraining";
+import { ProgressPanel } from "./components/ProgressPanel";
+import { TrainingSheet } from "./components/TrainingSheet";
+import { rememberProgram } from "./lib/programPreferences";
 import {
   GUEST_MODE_KEY,
   guestUser,
@@ -26,9 +29,9 @@ import {
   setGuestReaction,
   revokeGuestPhotoUrls,
 } from "./lib/guestStore";
-import { createGuestTemplate, deleteGuestTemplate, loadGuestTemplates } from "./lib/templateStore";
+import { createGuestTemplate, deleteGuestTemplate, loadGuestTemplates, updateGuestTemplate } from "./lib/templateStore";
 import { clearWorkout, emptyWorkout, loadWorkout, saveWorkout } from "./lib/workoutStore";
-import { remainingWorkout } from "./lib/workoutPlan";
+import { addTemplate, itemKey, remainingWorkout, unfinishedMovement } from "./lib/workoutPlan";
 import { loadCustomExercises, saveCustomExercise } from "./lib/customExerciseStore";
 import type { ProgressOverview, WorkoutDraft } from "./types";
 
@@ -52,16 +55,45 @@ function App() {
   const [selectedDate, setSelectedDate] = useState(todayKey());
   const [checkins, setCheckins] = useState<Checkin[]>([]);
   const [calendarLoading, setCalendarLoading] = useState(false);
+  const photoDrafts = useRef(new Map<string, File>());
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [view, setView] = useState<View>(() => viewFromHash());
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ message: string; error: boolean } | null>(null);
+  const notify = useCallback((message: string, error = false) => setToast({ message, error }), []);
+  const [today, setToday] = useState(todayKey);
+  const [launch, setLaunch] = useState<string>();
+  const [progressOpen, setProgressOpen] = useState(false);
+  const [calendarError, setCalendarError] = useState(false);
+  const [guideError, setGuideError] = useState(false);
+  const scrollPositions = useRef<Partial<Record<View, number>>>({});
+  const guidePosition = useRef<GuidePosition>({ list: 0, detail: 0, collection: "all" });
+  const currentView = useRef(view);
+  useEffect(() => {
+    if (!toast) return;
+    const delay = window.setTimeout(() => setToast(null), toast.error ? 5800 : 3200);
+    return () => window.clearTimeout(delay);
+  }, [toast]);
+
+  useEffect(() => {
+    const refresh = () => setToday(todayKey());
+    const interval = window.setInterval(refresh, 30_000);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, []);
   const [workout, setWorkout] = useState<WorkoutDraft>(emptyWorkout);
   const storageScope = session?.kind === "discord" ? `discord:${session.user.id}` : "guest";
   const [drawerPrefill, setDrawerPrefill] = useState<CheckinDraft | null>(null);
   const [checkoutFromWorkout, setCheckoutFromWorkout] = useState(false);
   const [staleWorkoutOpen, setStaleWorkoutOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [guideVersion, setGuideVersion] = useState(0);
   const [dataOpen, setDataOpen] = useState(false);
+  const closeData = useCallback(() => setDataOpen(false), []);
   const [templates, setTemplates] = useState<WorkoutTemplate[]>([]);
   const [customExercises, setCustomExercises] = useState<CustomExercise[]>([]);
   const [progressHistory, setProgressHistory] = useState<Checkin[]>([]);
@@ -72,6 +104,9 @@ function App() {
   const guideRequest = useRef(0);
   const activateSession = (next: Session) => {
     calendarRequest.current++; guideRequest.current++;
+    photoDrafts.current.clear();
+    guidePosition.current = { list: 0, detail: 0, collection: "all" };
+    setGuideError(false); setCalendarError(false); setLaunch(undefined); scrollPositions.current = {};
     setCheckins([]); setProgressHistory([]); setTemplates([]); setCustomExercises([]); setProgressOverview(null);
     setWorkout(loadWorkout(next.kind === "discord" ? `discord:${next.user.id}` : "guest"));
     setSession(next);
@@ -107,10 +142,21 @@ function App() {
   useEffect(() => bootstrap(), [bootstrap]);
 
   useEffect(() => {
-    const onHashChange = () => setView(viewFromHash());
+    const previous = history.scrollRestoration;
+    history.scrollRestoration = "manual";
+    const onHashChange = () => { setLaunch(undefined); setView(viewFromHash()); };
     window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
+    return () => { window.removeEventListener("hashchange", onHashChange); history.scrollRestoration = previous; };
   }, []);
+
+  useLayoutEffect(() => {
+    if (loading || !session) return;
+    currentView.current = view;
+    window.scrollTo({ top: launch && view === "guide" ? 0 : scrollPositions.current[view] ?? 0, behavior: "instant" });
+    const savePosition = () => { scrollPositions.current[view] = window.scrollY; };
+    window.addEventListener("scroll", savePosition, { passive: true });
+    return () => window.removeEventListener("scroll", savePosition);
+  }, [view, session, loading, launch]);
 
   useEffect(() => {
     if (!profileOpen) return;
@@ -128,17 +174,23 @@ function App() {
     };
   }, [profileOpen]);
 
-  const navigate = (next: View) => {
+  const navigate = (next: View, action?: string) => {
     setProfileOpen(false);
+    if (currentView.current !== next) scrollPositions.current[currentView.current] = window.scrollY;
+    setLaunch(action);
     setView(next);
     const hash = next === "calendar" ? "#/" : `#/${next}`;
-    if (window.location.hash !== hash) window.history.pushState(null, "", hash);
+    if (window.location.hash !== hash) {
+      if (window.history.state?.youLianOverlay) window.history.replaceState(null, "", hash);
+      else window.history.pushState(null, "", hash);
+    } else if (!action && currentView.current === next) window.scrollTo({ top: 0, behavior: "instant" });
   };
 
   const loadCalendar = useCallback(async (activeMonth: Date) => {
     if (!session) return;
     const requestId = ++calendarRequest.current;
     setCalendarLoading(true);
+    setCalendarError(false);
     try {
       const activeMonthKey = monthKey(activeMonth);
       const records = session.kind === "guest"
@@ -147,8 +199,7 @@ function App() {
       if (requestId === calendarRequest.current) setCheckins(records);
       else if (session.kind === "guest") revokeGuestPhotoUrls(records);
     } catch {
-      setToast("月曆載入失敗，請稍後再試。");
-      window.setTimeout(() => setToast(null), 3800);
+      if (requestId === calendarRequest.current) setCalendarError(true);
     } finally {
       if (requestId === calendarRequest.current) setCalendarLoading(false);
     }
@@ -162,6 +213,7 @@ function App() {
     if (!session) return;
     const requestId = ++guideRequest.current;
     setGuideDataLoading(true);
+    setGuideError(false);
     try {
       if (session.kind === "guest") {
         setProgressOverview(null);
@@ -178,17 +230,19 @@ function App() {
         setProgressOverview(progressResult.overview);
       }
     } catch {
-      setToast("課表與進度暫時載入失敗。");
-      window.setTimeout(() => setToast(null), 3800);
+      if (requestId === guideRequest.current) setGuideError(true);
     } finally {
       if (requestId === guideRequest.current) setGuideDataLoading(false);
     }
   }, [session]);
 
   useEffect(() => {
-    if (view === "guide") void loadGuideData();
-  }, [loadGuideData, view]);
+    void loadGuideData();
+  }, [loadGuideData, today]);
 
+  const checkinsRef = useRef(checkins);
+  checkinsRef.current = checkins;
+  useEffect(() => () => revokeGuestPhotoUrls(checkins.filter(c => c.photoUrl && !checkinsRef.current.some(next => next.photoUrl === c.photoUrl))), [checkins]);
   const user = session?.user ?? null;
   const localOnly = session?.kind === "guest";
 
@@ -208,17 +262,24 @@ function App() {
       setCheckins(update);
       setProgressHistory(update);
     } catch {
-      setToast("回應沒有送出，請稍後再試。");
-      window.setTimeout(() => setToast(null), 3800);
+      notify("回應沒有送出，請稍後再試。", true);
     }
   };
 
-  const saveTemplate = async (name: string, items: WorkoutTemplateItem[]) => {
-    if (!session) return;
-    const template = session.kind === "guest" ? createGuestTemplate(name, items) : (await api.createTemplate(name, items)).template;
-    setTemplates((current) => [template, ...current]);
-    setToast(session.kind === "guest" ? "課表已保存在這個瀏覽器。" : "課表已同步到你的帳號。");
-    window.setTimeout(() => setToast(null), 3800);
+  const saveTemplate = async (name: string, items: WorkoutTemplateItem[], original?: WorkoutTemplate) => {
+    if (!session || original?.builtIn) throw new Error("無法修改這張課表。");
+    if (!name.trim() || name.length > 40 || !items.length || items.length > 20 || items.some(item =>
+      !item.sets || item.sets > 20 || item.entries?.some(set => {
+        const n = item.tracking === "reps" ? set.reps : set.durationSeconds;
+        return n == null || !Number.isInteger(n) || n < 1 || n > (item.tracking === "reps" ? 1000 : 86400)
+          || set.weight != null && (set.weight < 0 || set.weight > 1000);
+      }))) throw new Error("請檢查課表名稱、組數及每組的次數、秒數與重量。");
+    const template = session.kind === "guest"
+      ? original ? updateGuestTemplate(original, name, items) : createGuestTemplate(name, items)
+      : (await (original ? api.updateTemplate(original, name, items) : api.createTemplate(name, items))).template;
+    setTemplates(current => [template, ...current.filter(t => t.id !== template.id)]);
+    notify(session.kind === "guest" ? "課表已保存在這個瀏覽器。" : "課表已同步到你的帳號。");
+    return template;
   };
 
   const removeTemplate = async (id: string) => {
@@ -249,8 +310,9 @@ function App() {
   );
 
   useEffect(() => {
-    if (workout.items.length > 0 && workout.workoutDate !== todayKey()) setStaleWorkoutOpen(true);
-  }, [workout.items.length, workout.workoutDate]);
+    if (workout.items.length > 0 && workout.workoutDate !== today && !drawerOpen && !dataOpen) setStaleWorkoutOpen(true);
+    if (!workout.items.length || workout.workoutDate === today) setStaleWorkoutOpen(false);
+  }, [workout.items.length, workout.workoutDate, today, drawerOpen, dataOpen]);
 
   const goToToday = () => {
     const today = todayKey();
@@ -277,7 +339,7 @@ function App() {
     if (monthKey(selected) !== monthKey(month)) setMonth(new Date(selected.getFullYear(), selected.getMonth(), 1));
     setSelectedDate(date);
     if (window.matchMedia("(max-width: 700px)").matches) {
-      window.setTimeout(() => document.querySelector(".activity-rail")?.scrollIntoView({ behavior: "smooth", block: "start" }), 160);
+      requestAnimationFrame(() => document.querySelector(".activity-rail")?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
     }
   };
 
@@ -293,51 +355,37 @@ function App() {
     });
     if (checkoutFromWorkout) {
       const remaining = remainingWorkout(workout, new Date().toISOString(), new Set(result.record.exercises.flatMap(exercise => exercise.entries?.map(entry => entry.id) ?? [])));
-      if (remaining.items.length) updateWorkout(remaining);
+      if (remaining.items.length) { updateWorkout(remaining); if (remaining.workoutDate !== todayKey()) setStaleWorkoutOpen(true); }
       else setWorkout(clearWorkout(storageScope));
       setCheckoutFromWorkout(false);
       setDrawerPrefill(null);
     }
     setDrawerOpen(false);
     void loadGuideData();
-    setToast(
+    notify(
       !result.created ? "確認先前打卡已保存，沒有重複新增。未送出的組數仍保留。" : session.kind === "guest"
         ? "已新增一場訓練並保存在這個瀏覽器。"
         : result.notificationQueued
         ? "已新增一場訓練，Discord 通知已排入發送。"
         : "已新增一場訓練。Discord 通知尚未設定。",
     );
-    window.setTimeout(() => setToast(null), 3800);
   };
 
   const updateWorkout = (next: WorkoutDraft) => {
     const today = todayKey();
     const startingFresh = workout.items.length === 0 && next.items.length > 0 && next.workoutDate !== today;
-    const normalized = startingFresh ? { ...next, workoutDate: today, startedAt: new Date().toISOString() } : next;
-    try { saveWorkout(normalized, storageScope); setWorkout(normalized); return true; }
-    catch { setToast("瀏覽器儲存空間不足，這次訓練變更未保存。請先備份資料。"); return false; }
+    const normalized = !next.items.length ? emptyWorkout()
+      : startingFresh ? { ...next, workoutDate: today, startedAt: new Date().toISOString() } : next;
+    const saved = normalized.checkoutRequestId && normalized.items === workout.items ? normalized
+      : { ...normalized, updatedAt: new Date().toISOString() };
+    try { saveWorkout(saved, storageScope); setWorkout(saved); return true; }
+    catch { notify("瀏覽器儲存空間不足，這次訓練變更未保存。請先備份資料。", true); return false; }
   };
 
   const prepareWorkoutCheckout = (targetDate: string, useLastUpdateAsEnd: boolean) => {
-    const items = workout.items.map((item) => {
-      const entries = item.entries.filter((entry) => entry.completed);
-      if (entries.length === 0) return null;
-      const last = entries.at(-1);
-      return {
-        name: item.exerciseName,
-        phase: item.phase,
-        note: item.note,
-        sessionNote: item.sessionNote?.trim() || undefined,
-        exerciseId: item.exerciseId,
-        sets: entries.length,
-        weight: last?.weight ?? 0,
-        reps: last?.reps ?? 1,
-        entries,
-      };
-    }).filter((item): item is NonNullable<typeof item> => item !== null);
+    const items = completedExercises(workout.items);
     if (items.length === 0) {
-      setToast("至少完成一組後才能帶入今天打卡。");
-      window.setTimeout(() => setToast(null), 3800);
+      notify("至少完成一組後才能帶入今天打卡。", true);
       return;
     }
     const started = workout.trainingStartedAt ? new Date(workout.trainingStartedAt).getTime() : NaN;
@@ -349,14 +397,15 @@ function App() {
     setSelectedDate(targetDate);
     const submissionId = workout.checkoutRequestId ?? crypto.randomUUID();
     if (!updateWorkout({ ...workout, checkoutRequestId: submissionId })) return;
-    const savedDraft = localStorage.getItem(`you-lian:checkin-draft:v1:${storageScope}`);
+    const draftKey = "you-lian:checkin-draft:v1:" + storageScope;
+    const savedDraft = localStorage.getItem(draftKey + ":workout") ?? localStorage.getItem(draftKey);
     let pendingDraft: CheckinDraft | null = null;
     try { const parsed = JSON.parse(savedDraft ?? "null"); if (parsed?.submissionId === submissionId) pendingDraft = parsed; } catch { /* Ignore invalid local draft. */ }
     setDrawerPrefill({
       submissionId,
       date: targetDate,
       mode: "detailed",
-      workoutType: pendingDraft?.workoutType ?? "YOU LIAN 指引訓練",
+      workoutType: pendingDraft?.workoutType ?? workoutTitle(workout.items),
       durationMinutes: pendingDraft?.durationMinutes ?? durationMinutes,
       note: pendingDraft?.note ?? null,
       exercises: items,
@@ -371,6 +420,29 @@ function App() {
       return;
     }
     prepareWorkoutCheckout(workout.workoutDate, false);
+  };
+
+  const beginToday = (template?: WorkoutTemplate) => {
+    const fresh = !workout.items.length;
+    if (!fresh && workout.workoutDate !== todayKey()) { setStaleWorkoutOpen(true); return; }
+    const base = fresh ? emptyWorkout() : workout;
+    const items = fresh && template ? addTemplate(base, template, progressHistory) : base.items;
+    const next = unfinishedMovement(items, base.activeItemKey);
+    if (!next) { if (items.length) checkoutWorkout(); return; }
+    if (!updateWorkout({ ...base, items, activeItemKey: itemKey(next), trainingStartedAt: base.trainingStartedAt ?? new Date().toISOString() })) return;
+    if (template && fresh) {
+      try { rememberProgram(storageScope, template.id); }
+      catch { notify("已開始訓練，最近使用的課表未能保存。", true); }
+    }
+    navigate("guide", "resume");
+  };
+
+  const continueToday = () => {
+    if (completedWorkoutSets || !workout.items.length) return;
+    if (!updateWorkout({ ...emptyWorkout(), items: workout.items })) return;
+    setStaleWorkoutOpen(false);
+    goToToday();
+    notify("已把未完成的內容帶到今天，可以繼續訓練。");
   };
 
   const openTodayCheckin = () => {
@@ -396,8 +468,7 @@ function App() {
     setWorkout(empty);
     setStaleWorkoutOpen(false);
     navigate("guide");
-    setToast("已清空前次未送出的訓練，可以開始今天的紀錄。");
-    window.setTimeout(() => setToast(null), 3800);
+    notify("已清空前次未送出的訓練，可以開始今天的紀錄。");
   };
 
   const closeDrawer = () => {
@@ -408,6 +479,7 @@ function App() {
 
   const logout = async () => {
     calendarRequest.current++; guideRequest.current++;
+    photoDrafts.current.clear();
     if (session?.kind === "guest") {
       localStorage.removeItem(GUEST_MODE_KEY);
       setCheckins([]);
@@ -433,6 +505,7 @@ function App() {
     return <LoginScreen config={config} authError={authError} onGuest={enterGuestMode} />;
   }
 
+  const calendarFailure = <div className="load-failure" role="alert"><CircleAlert size={20} />月曆載入失敗，請稍後再試。<button onClick={() => void loadCalendar(month)}>重試</button></div>;
   return (
     <div className="app-shell">
       <header className="site-header">
@@ -448,17 +521,19 @@ function App() {
             <button className="profile-trigger" onClick={() => setProfileOpen((current) => !current)} aria-expanded={profileOpen} aria-haspopup="menu">
               <Avatar user={user} /><span>{localOnly ? "訪客 · 本機" : user.displayName}</span><ChevronDown size={16} />
             </button>
-            {profileOpen ? <div className="profile-menu" role="menu"><div><Avatar user={user} /><span><strong>{localOnly ? "訪客模式" : user.displayName}</strong><small>{localOnly ? "資料只在此瀏覽器" : "Discord 伺服器成員"}</small></span></div><button role="menuitem" onClick={() => { setProfileOpen(false); setDataOpen(true); }}>資料備份與通知</button><button role="menuitem" onClick={() => void logout()}><LogOut size={18} />{localOnly ? "離開訪客模式" : "登出"}</button></div> : null}
+            {profileOpen ? <div className="profile-menu" role="menu"><div><Avatar user={user} /><span><strong>{localOnly ? "訪客模式" : user.displayName}</strong><small>{localOnly ? "資料只在此瀏覽器" : "Discord 伺服器成員"}</small></span></div><button role="menuitem" onClick={() => { setProfileOpen(false); setDataOpen(true); }}>{localOnly ? "資料備份與通知" : "同步與通知"}</button><button role="menuitem" onClick={() => void logout()}><LogOut size={18} />{localOnly ? "離開訪客模式" : "登出"}</button></div> : null}
           </div>
         </div>
       </header>
       {loadWorkout("unclaimed").items.length > 0 && workout.items.length === 0 ? <button className="legacy-draft-banner" onClick={() => setDataOpen(true)}>找到舊版訓練草稿，請確認身分後恢復</button> : null}
 
+      {guideError && <div className="load-failure" role="alert"><CircleAlert size={20} />課表與進度暫時載入失敗。<button onClick={() => void loadGuideData()}>重試</button></div>}
       {view === "calendar" ? (
         <main>
           <HeroCarousel />
-          <section className="home-training-entry"><div><strong>在家活動，也能記錄。</strong><p>從居家肌力、核心活動到熱身與收尾，依今天的狀態選擇。</p><button className="primary-button" onClick={() => navigate("guide")}>挑選課表與動作</button></div><div className="home-movement-previews">{([{ id: "chair-sit-to-stand", name: "居家肌力" }, { id: "heel-slide", name: "核心控制" }, { id: "seated-neck-rotation", name: "溫和活動" }] as const).filter(item => !diagramNeedsReplacement(contentReviews[item.id])).map(item => <figure key={item.id}><img src={guideAssets[item.id].preview} alt="" loading="lazy" /><figcaption>{item.name}</figcaption></figure>)}</div></section>
-          <div className={`workspace${calendarLoading ? " workspace--loading" : ""}`}>
+          <TodayTraining today={today} storageScope={storageScope} workout={workout} templates={templates} loading={guideDataLoading} failed={guideError}
+            onBegin={beginToday} onGuide={action => navigate("guide", action)} />
+          {calendarError ? calendarFailure : <div className={`workspace${calendarLoading ? " workspace--loading" : ""}`}>
             <Calendar
               month={month}
               checkins={checkins}
@@ -469,22 +544,29 @@ function App() {
               onToday={goToToday}
             />
             <ActivityRail date={selectedDate} checkins={selectedCheckins} localOnly={localOnly} onReact={updateReaction} />
-          </div>
+          </div>}
         </main>
-      ) : view === "activity" ? <main><FriendFeed month={month} checkins={checkins} localOnly={localOnly} onReact={updateReaction} onPreviousMonth={() => changeMonth(-1)} onNextMonth={() => changeMonth(1)} onToday={showCurrentActivityMonth} /></main> : (
-        <TrainingGuide key={storageScope} storageScope={storageScope} workout={workout} templates={templates} history={progressHistory} overview={progressOverview} dataLoading={guideDataLoading} customExercises={customExercises} onCreateCustomExercise={createCustomExercise} onWorkoutChange={updateWorkout} onCheckout={checkoutWorkout} onSaveTemplate={saveTemplate} onDeleteTemplate={removeTemplate} />
+      ) : view === "activity" ? <main>
+        <div className="activity-progress-link"><button onClick={() => setProgressOpen(true)}><ChartNoAxesColumn size={19} />我的訓練進度</button></div>
+        {calendarError ? calendarFailure : <FriendFeed month={month} checkins={checkins} localOnly={localOnly} onReact={updateReaction} onPreviousMonth={() => changeMonth(-1)} onNextMonth={() => changeMonth(1)} onToday={showCurrentActivityMonth} />}</main> : (
+        <TrainingGuide position={guidePosition} launch={launch} onStale={() => setStaleWorkoutOpen(true)} dataError={guideError} key={`${storageScope}:${guideVersion}`} storageScope={storageScope} workout={workout} templates={templates} history={progressHistory} overview={progressOverview} dataLoading={guideDataLoading} customExercises={customExercises} onCreateCustomExercise={createCustomExercise} onWorkoutChange={updateWorkout} onCheckout={checkoutWorkout} onSaveTemplate={saveTemplate} onDeleteTemplate={removeTemplate} />
       )}
 
-      <footer className="site-footer"><span className="discord-symbol" aria-hidden="true">●●</span><span>{localOnly ? "訪客模式 · 資料只保存在這個瀏覽器" : "只顯示「今天有練」伺服器成員的動態"}</span></footer>
+      <footer className="site-footer">{localOnly ? <TabletSmartphone size={18} /> : <Users size={18} />}<span>{localOnly ? "訪客模式 · 資料只保存在這個瀏覽器" : "只顯示「今天有練」伺服器成員的動態"}</span></footer>
       <nav className="mobile-nav" aria-label="行動版導覽">
         <button className={view === "calendar" ? "mobile-nav__button mobile-nav__button--active" : "mobile-nav__button"} onClick={() => navigate("calendar")} aria-current={view === "calendar" ? "page" : undefined}><CalendarDays size={20} /><span>日曆</span></button>
         <button className={view === "activity" ? "mobile-nav__button mobile-nav__button--active" : "mobile-nav__button"} onClick={() => navigate("activity")} aria-current={view === "activity" ? "page" : undefined}>{localOnly ? <NotebookTabs size={20} /> : <Users size={20} />}<span>{localOnly ? "我的紀錄" : "好友動態"}</span></button>
         <button className={view === "guide" ? "mobile-nav__button mobile-nav__button--active" : "mobile-nav__button"} onClick={() => navigate("guide")} aria-current={view === "guide" ? "page" : undefined}><Dumbbell size={20} /><span>健身指引</span></button>
       </nav>
-      {drawerOpen ? <CheckinDrawer storageScope={storageScope} date={selectedDate} prefill={drawerPrefill} onClose={closeDrawer} onSave={save} localOnly={localOnly} onDetailedRequested={openDetailedWorkout} /> : null}
-      {dataOpen ? <DataManagementDialog localOnly={localOnly} workout={workout} onRestore={draft => { saveWorkout(draft, storageScope); setWorkout(draft); }} onRefresh={() => { setWorkout(loadWorkout(storageScope)); void loadCalendar(month); void loadGuideData(); }} onClose={() => setDataOpen(false)} /> : null}
-      {staleWorkoutOpen ? <StaleWorkoutDialog date={workout.workoutDate} completedSets={completedWorkoutSets} onFinishPrevious={finishPreviousWorkout} onStartToday={startTodayWorkout} onClose={() => setStaleWorkoutOpen(false)} /> : null}
-      {toast ? <div className="toast" role="status"><Check size={18} strokeWidth={3} />{toast}</div> : null}
+      {drawerOpen ? <CheckinDrawer photoDrafts={photoDrafts.current} storageScope={storageScope} date={selectedDate} prefill={drawerPrefill} onClose={closeDrawer} onSave={save} localOnly={localOnly} onDetailedRequested={openDetailedWorkout} /> : null}
+      {dataOpen ? <DataManagementDialog onTemplates={() => { setDataOpen(false); setGuideVersion(v => v + 1); navigate("guide", "custom"); }} localOnly={localOnly} workout={workout} onRestore={draft => { saveWorkout(draft, storageScope); setWorkout(draft); }} onRefresh={() => { setWorkout(loadWorkout(storageScope)); void loadCalendar(month); void loadGuideData(); }} onClose={closeData} /> : null}
+      {staleWorkoutOpen ? <StaleWorkoutDialog unit={isCardioSequence(workout.items) ? "段" : "組"} onContinue={continueToday} remaining={workout.items.reduce((sum, item) => sum + item.entries.filter(entry => !entry.completed).length, 0)} date={workout.workoutDate} completedSets={completedWorkoutSets} onFinishPrevious={finishPreviousWorkout} onStartToday={startTodayWorkout} onClose={() => setStaleWorkoutOpen(false)} /> : null}
+      {progressOpen && <TrainingSheet title="我的訓練進度" onClose={() => setProgressOpen(false)}>
+        <div className="training-sheet__body"><ProgressPanel history={progressHistory} overview={progressOverview} loading={guideDataLoading} error={guideError} /></div>
+      </TrainingSheet>}
+      {toast && <div className={toast.error ? "toast toast--error" : "toast"} role={toast.error ? "alert" : "status"}>
+        {toast.error ? <CircleAlert size={20} /> : <Check size={18} strokeWidth={3} />}{toast.message}
+      </div>}
     </div>
   );
 }

@@ -43,6 +43,7 @@ export function loadWorkout(owner = "unclaimed"): WorkoutDraft {
     return {
       workoutDate: typeof item.workoutDate === "string" ? item.workoutDate : taipeiDateKey(startedAt),
       startedAt: item.startedAt,
+      activeItemKey: typeof item.activeItemKey === "string" ? item.activeItemKey : undefined,
       trainingStartedAt: typeof item.trainingStartedAt === "string" ? item.trainingStartedAt : null,
       checkoutRequestId: typeof item.checkoutRequestId === "string" ? item.checkoutRequestId : undefined,
       updatedAt: item.updatedAt,
@@ -54,7 +55,7 @@ export function loadWorkout(owner = "unclaimed"): WorkoutDraft {
 }
 
 export function saveWorkout(workout: WorkoutDraft, owner: string): void {
-  localStorage.setItem(`${STORAGE_KEY}:${owner}`, JSON.stringify({ ...workout, updatedAt: new Date().toISOString() }));
+  localStorage.setItem(`${STORAGE_KEY}:${owner}`, JSON.stringify(workout));
 }
 
 export function clearWorkout(owner: string): WorkoutDraft {

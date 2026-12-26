@@ -21,12 +21,12 @@ export type Exercise = {
   exerciseId?: string;
   name: string;
   sets: number;
-  weight: number;
+  weight: number | null;
   reps: number;
   entries?: ExerciseSetEntry[];
 };
 
-export type ExerciseSetEntry = {
+export type ExerciseSetEntry = import("../src/types").CardioMetrics & {
   id: string;
   weight: number | null;
   reps: number | null;
@@ -60,7 +60,7 @@ export type CheckinRecord = CheckinInput & {
 export type WorkoutTemplateItem = {
   phase?: "warmup" | "main" | "cooldown";
   note?: string;
-  entries?: Array<Pick<ExerciseSetEntry, "weight" | "reps" | "durationSeconds">>;
+  entries?: import("../src/types").SetDose[];
   exerciseId: string;
   exerciseName: string;
   bodyPart: "胸" | "背" | "腿" | "肩" | "手臂" | "核心";

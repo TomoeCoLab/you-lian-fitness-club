@@ -1,3 +1,4 @@
+import { canCompleteSet } from "../lib/workoutPlan";
 import { useState } from "react";
 import { Check, Trash2 } from "lucide-react";
 import type { ExerciseSetEntry, WorkoutItem } from "../types";
@@ -11,7 +12,7 @@ export function WorkoutSetEditor({ item, disabled, onChange, onComplete, onRemov
   onChange: (id: string, patch: Partial<ExerciseSetEntry>) => void;
   onComplete: (entry: ExerciseSetEntry) => void;
 }) {
-  const [showWeight, setShowWeight] = useState(() => item.entries.some(entry => (entry.weight ?? 0) > 0));
+  const [showWeight, setShowWeight] = useState(() => item.entries.some(entry => entry.weight != null));
   const weightVisible = item.tracking !== "time" || showWeight;
   const weightPlaceholder = weightLabel(null, exercises.find(exercise => exercise.id === item.exerciseId)?.equipment);
   const number = (text: string) => text.trim() === "" ? null : Number(text);
@@ -20,14 +21,14 @@ export function WorkoutSetEditor({ item, disabled, onChange, onComplete, onRemov
     <div className="set-editor__heading"><span>組別</span>{weightVisible ? <span>重量 kg</span> : null}<span>{item.tracking === "time" ? "時間 秒" : "次數"}</span><span>完成</span></div>
     {item.entries.map((entry, index) => {
       const value = item.tracking === "time" ? entry.durationSeconds : entry.reps;
-      const valid = value != null && Number.isInteger(value) && value > 0 && value <= (item.tracking === "time" ? 86400 : 1000) && (entry.weight == null || Number.isFinite(entry.weight) && entry.weight >= 0 && entry.weight <= 1000);
+      const valid = canCompleteSet(item.tracking, entry);
       return <div className={`set-editor__row${entry.completed ? " is-complete" : ""}`} key={entry.id}>
         <strong>{index + 1}</strong>
         {weightVisible ? <input aria-label={`第 ${index + 1} 組重量`} type="number" min="0" max="1000" step="0.5" inputMode="decimal" placeholder={weightPlaceholder} disabled={disabled} value={entry.weight ?? ""} onChange={event => onChange(entry.id, { weight: number(event.target.value) })} /> : null}
         <input aria-label={`第 ${index + 1} 組${item.tracking === "time" ? "秒數" : "次數"}`} type="number" min="1" step="1" inputMode="numeric" disabled={disabled} value={value ?? ""} onChange={event => onChange(entry.id, item.tracking === "time" ? { durationSeconds: number(event.target.value) } : { reps: number(event.target.value) })} />
         <button className="set-editor__complete" aria-label={`${entry.completed ? "取消完成" : "完成"}第 ${index + 1} 組`} aria-pressed={entry.completed} disabled={disabled || !entry.completed && !valid} onClick={() => onComplete(entry)}>{entry.completed ? <><Check size={17} />完成</> : "完成"}</button>
-        {!valid ? <small role="status">次數／秒數須為正整數，重量不可為負值。</small> : null}
-        <div className="set-editor__tools">{item.tracking === "time" && !entry.completed ? <button className="set-editor__timer" disabled={disabled || !valid} onClick={() => onTimer(entry)}>開始第 {index + 1} 組倒數</button> : null}<button className="set-editor__delete" disabled={disabled} aria-label={`刪除第 ${index + 1} 組`} onClick={() => onRemove(entry.id)}><Trash2 size={15} />刪除此組</button></div>
+        {!valid ? <small role="status">{item.tracking === "time" ? "請填 1～86400 整秒" : "請填 1～1000 整數次"}，重量可留白或填 0～1000 kg。</small> : null}
+        <div className="set-editor__tools">{item.tracking === "time" && !entry.completed ? <button className="set-editor__timer" disabled={disabled || !valid} onClick={() => onTimer(entry)}>開始第 {index + 1} 組倒數</button> : null}<button className="set-editor__delete" disabled={disabled} title="刪除此組" aria-label={`刪除第 ${index + 1} 組`} onClick={() => onRemove(entry.id)}><Trash2 size={17} /></button></div>
       </div>;
     })}
     <p>打卡前可修正每組，點 ✓ 可取消完成。</p>

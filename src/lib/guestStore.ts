@@ -120,10 +120,10 @@ export async function loadGuestMonth(month: string): Promise<Checkin[]> {
 }
 
 export async function loadGuestHistory(): Promise<Checkin[]> {
-  return Promise.all(readState().checkins
+  return readState().checkins
     .slice()
     .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
-    .map(hydrate));
+    .map(record => ({ ...record, photoUrl: null }));
 }
 
 export async function saveGuestCheckin(
@@ -198,7 +198,12 @@ export async function exportGuestBackup(): Promise<Blob> {
 }
 
 /** Restore only our known guest keys. Existing records and an active draft always win. */
-export async function importGuestBackup(file: File): Promise<number> {
+export type ImportSummary = {
+  checkins: number; photos: number; templates: number; exercises: number; draft: boolean;
+  skipped: number;
+};
+
+export async function importGuestBackup(file: File): Promise<ImportSummary> {
   if (file.size > 100 * 1024 * 1024) throw new Error("備份檔超過 100 MB，請先保留原檔並聯絡協助。" );
   const value = JSON.parse(await file.text());
   if (value?.format !== "you-lian-guest" || value.version !== 1 || !Array.isArray(value.checkins) || value.checkins.length > 10000 || !value.checkins.every(isStoredCheckin)) throw new Error("不是支援的 YOU LIAN 訪客備份。" );
@@ -220,18 +225,32 @@ export async function importGuestBackup(file: File): Promise<number> {
     added.push({ ...item, user: guestUser, reactions: normalizeReactions(item.reactions) });
   }
   const writes = new Map<string, string>([[STORAGE_KEY, JSON.stringify({ version: 2, checkins: [...current.checkins, ...added] })]]);
+  const result: ImportSummary = {
+    checkins: added.length, photos: photoFiles.length, templates: 0, exercises: 0, draft: false,
+    skipped: value.checkins.length - added.length,
+  };
   for (const key of backupKeys) {
     const incoming = value.local?.[key];
     if (!incoming) continue;
     const old = JSON.parse(localStorage.getItem(key) ?? "null");
     if (key.includes("active-workout")) {
       if (!validBackupWorkout(incoming)) throw new Error("備份訓練草稿格式不正確。");
-      if (!old?.items?.length) writes.set(key, JSON.stringify(incoming));
+      if (incoming.items.length) {
+        if (old?.items?.length) result.skipped++;
+        else { writes.set(key, JSON.stringify(incoming)); result.draft = true; }
+      }
     } else {
       if (!Array.isArray(incoming) || incoming.length > 1000 || !incoming.every(key.includes("templates") ? validBackupTemplate : validBackupCustom)) throw new Error("備份課表或動作格式不正確。");
       const existing = Array.isArray(old) ? old : [];
       const known = new Set(existing.map(item => item.id));
-      writes.set(key, JSON.stringify([...existing, ...incoming.filter(item => !known.has(item.id))]));
+      const restored = incoming.filter(item => {
+        if (known.has(item.id)) return false;
+        known.add(item.id);
+        return true;
+      });
+      result[key.includes("templates") ? "templates" : "exercises"] = restored.length;
+      result.skipped += incoming.length - restored.length;
+      writes.set(key, JSON.stringify([...existing, ...restored]));
     }
   }
   for (const [id, photo] of photoFiles) await putPhoto(id, photo);
@@ -241,5 +260,5 @@ export async function importGuestBackup(file: File): Promise<number> {
     for (const [key, data] of previous) { if (data === null) localStorage.removeItem(key); else localStorage.setItem(key, data); }
     throw error;
   }
-  return added.length;
+  return result;
 }

@@ -50,20 +50,7 @@
 .weekly-plan select { min-width: 0; min-height: 44px; padding: 8px; width: 100%; }
 .recent-programs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
 .favorite-filter { margin-bottom: 16px; }
-.home-training-entry { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 24px clamp(20px, 5vw, 80px); border-bottom: 1px solid var(--line); }
-.home-training-entry p { margin-bottom: 0; color: var(--muted); font-size: 14px; }
-.home-training-entry .primary-button { margin-top: 16px; }
-.home-movement-previews { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: min(650px, 55%); gap: 12px; }
-.home-movement-previews figure { margin: 0; min-width: 0; border: 1px solid #ddd; background: white; }
-.home-movement-previews img { display: block; width: 100%; aspect-ratio: 4/3; object-fit: contain; }
-.home-movement-previews figcaption { padding: 8px; font-size: 14px; font-weight: 700; text-align: center; }
-@media (max-width: 700px) { .home-movement-previews { width: 100%; gap: 8px; } }
-@media (max-width: 700px) { .home-training-entry { align-items: stretch; flex-direction: column; gap: 16px; } .data-management { padding: 18px; } }
-.guide-workflow-actions { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 12px; }
-.guide-workflow-actions button { display: flex; align-items: center; gap: 12px; padding: 16px; text-align: left; background: white; border: 1px solid #ddd; min-height: 72px; }
-.guide-workflow-actions strong, .guide-workflow-actions small { display: block; }
-.guide-workflow-actions small { color: #666; margin-top: 5px; }
-.guide-workflow-actions button:disabled { opacity: .55; }
+@media (max-width: 700px) { .data-management { padding: 18px; } }
 .guide-inline-notice { grid-column: 1 / -1; padding: 12px; background: #fff5d6; border: 1px solid #d4ba71; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .guide-inline-notice button { min-height: 44px; flex-shrink: 0; }
 .movement-collections { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
@@ -126,11 +113,6 @@
 }
 @media (min-width: 761px) and (max-width: 1600px) { .guide-page { grid-template-columns: 340px minmax(0, 1fr); } }
 @media (max-width: 760px) {
-  .guide-workflow-actions { margin-bottom: 18px; gap: 6px; }
-  .guide-workflow-actions button { padding: 10px 8px; display: block; min-height: 82px; }
-  .guide-workflow-actions button > svg { display: none; }
-  .guide-workflow-actions small { font-size: 12px; line-height: 1.5; }
-  .guide-workflow-actions strong { font-size: 15px; }
   .template-save-panel { flex-direction: column; }
 }
 .ai-workout-content { display: flex; flex-direction: column; gap: 24px; }

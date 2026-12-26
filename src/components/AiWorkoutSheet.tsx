@@ -1,10 +1,12 @@
-import { useRef, useState } from 'react';
-import type { CustomExercise, WorkoutDraft, WorkoutItem } from '../types';
+import { useRef, useState, useLayoutEffect } from 'react';
+import type { CustomExercise, WorkoutDraft, WorkoutItem, SaveTemplate } from '../types';
 import { TrainingSheet } from './TrainingSheet';
 import { aiPrompt, parseAiWorkout } from '../lib/aiWorkout';
-import { phaseLabels } from '../lib/workoutPlan';
+import { metricsLabel, displayMetrics, planDescription } from '../lib/cardio';
+import { phaseLabels, templateItems } from '../lib/workoutPlan';
 
-export function AiWorkoutSheet({ scope, workout, customs, onCreate, onImport, onClose }: {
+export function AiWorkoutSheet({ scope, workout, customs, onCreate, onImport, onClose, onSave }: {
+  onSave: SaveTemplate;
   scope: string; workout: WorkoutDraft; customs: CustomExercise[];
   onCreate: (input: Omit<CustomExercise, 'id' | 'createdAt'>) => Promise<CustomExercise>;
   onImport: (items: WorkoutItem[]) => void; onClose: () => void;
@@ -15,6 +17,14 @@ export function AiWorkoutSheet({ scope, workout, customs, onCreate, onImport, on
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const resultRef = useRef<HTMLDivElement>(null);
+  const overflow = !!preview && workout.items.length + preview.items.length > 20;
+  useLayoutEffect(() => {
+    if (preview || error) {
+      resultRef.current?.focus({ preventScroll: true });
+      resultRef.current?.scrollIntoView({ block: "start" });
+    }
+  }, [preview, error]);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const copy = async (full = false) => {
     try {
@@ -29,9 +39,9 @@ export function AiWorkoutSheet({ scope, workout, customs, onCreate, onImport, on
       setError('');
     } catch { setError('無法自動複製，請展開下方提示詞後手動複製。'); }
   };
-  const confirm = async () => {
+  const confirm = async (saveOnly = false) => {
     if (!preview || busy) return;
-    if (workout.items.length + preview.items.length > 20) { setError('加入後超過 20 個動作，請先移除部分項目或縮減匯入課表'); return; }
+    if (!saveOnly && overflow) { setError('加入後超過 20 個動作，請先移除部分項目或縮減匯入課表'); return; }
     setBusy(true); setError('');
     try {
       const known = [...customs];
@@ -45,7 +55,8 @@ export function AiWorkoutSheet({ scope, workout, customs, onCreate, onImport, on
         }
         items.push({ ...entry, templateName: preview.name });
       }
-      onImport(items);
+      if (saveOnly) await onSave(preview.name, templateItems({ ...workout, items }));
+      else onImport(items);
       try { sessionStorage.removeItem(storageKey); } catch { /* Import is already complete. */ }
       onClose();
     } catch (e) { setError(e instanceof Error ? e.message : '匯入失敗，請重試'); }
@@ -62,11 +73,18 @@ export function AiWorkoutSheet({ scope, workout, customs, onCreate, onImport, on
       </section>
       <section><h3>2. 貼回 AI 產生的課表</h3><p>貼上完整 JSON，再預覽動作與逐組設定。可以連同程式碼框一起貼上。</p>
         <textarea ref={inputRef} aria-label="課表 JSON" placeholder="在這裡貼上課表 JSON" value={text} disabled={busy} rows={7} onChange={e => { setText(e.target.value); setPreview(null); setError(''); try { sessionStorage.setItem(storageKey, e.target.value); } catch { /* Text remains_available in memory. */ } }} />
-        <button disabled={!text.trim() || busy} onClick={() => { try { const next = parseAiWorkout(text, customs); if (workout.items.length + next.items.length > 20) throw new Error('加入後超過 20 個動作，請先縮減今日課表'); setPreview(next); setError(''); } catch (e) { setPreview(null); setError(e instanceof Error ? e.message : '格式無效'); } }}>預覽課表</button>
+        <button disabled={!text.trim() || busy} onClick={() => { try { const next = parseAiWorkout(text, customs); setPreview(next); setError(''); } catch (e) { setPreview(null); setError(e instanceof Error ? e.message : '格式無效'); } }}>預覽課表</button>
       </section>
+      <div className="ai-result" tabIndex={-1} ref={resultRef}>
       {error ? <p role="alert" className="sheet-warning">{error}</p> : null}
-      {preview ? <section aria-label="匯入課表預覽"><h3>{preview.name}</h3><p>{preview.items.length} 個動作，會接在現有 {workout.items.length} 個動作後。每組使用本次指定數據。</p><ol className="ai-preview">{preview.items.map((item, index) => <li key={index}><strong>{item.exerciseName}</strong><p>{phaseLabels[item.phase ?? 'main']} · 休息 {item.restSeconds} 秒{item.custom ? ' · 自訂動作' : ''}</p>{item.note ? <p>{item.note}</p> : null}<ul>{item.entries.map((entry, i)=><li key={entry.id}>第 {i+1} 組：{item.tracking === 'time' ? `${entry.durationSeconds} 秒` : `${entry.reps} 次`}{entry.weight != null ? ` · ${entry.weight} kg` : ''}</li>)}</ul></li>)}</ol></section> : null}
+      {preview ? <section aria-label="匯入課表預覽"><h3>{preview.name}</h3><p>{planDescription(templateItems({ ...workout, items: preview.items }))}</p>
+        <p>新增 {preview.items.length} 項，接在現有 {workout.items.length} 項之後。保留已完成組數，重複動作也會加入。</p>
+        {overflow && <p className="sheet-warning" role="alert">加入後超過 20 項，可先另存自訂課表。</p>}
+        {preview.items.some(item => item.customDefinition) && <p>{scope === "guest" ? "新動作將存於這個瀏覽器。" : "新動作將加入伺服器共用動作池。"}</p>}<ol className="ai-preview">{preview.items.map((item, index) => <li key={index}><strong>{item.exerciseName}</strong><p>{phaseLabels[item.phase ?? 'main']} · 休息 {item.restSeconds} 秒{item.custom ? ' · 自訂動作' : ''}</p>{item.note ? <p>{item.note}</p> : null}<ul>{item.entries.map((entry, i)=><li key={entry.id}>第 {i+1} 組：{item.tracking === 'time' ? `${entry.durationSeconds} 秒` : `${entry.reps} 次`}{entry.durationSeconds && metricsLabel(displayMetrics(entry, item.note)) ? ' · ' + metricsLabel(displayMetrics(entry, item.note)) : ''}{entry.weight != null ? ` · ${entry.weight} kg` : ''}</li>)}</ul></li>)}</ol></section> : null}
+      </div>
     </div>
-    <footer className="training-sheet__footer"><button className="primary-button" disabled={!preview || busy} onClick={() => void confirm()}>{busy ? '加入中…' : '加入今日課表'}</button></footer>
+    <footer className="training-sheet__footer">
+      {preview && <button disabled={busy} onClick={() => void confirm(true)}>另存自訂課表</button>}
+      <button className="primary-button" disabled={!preview || busy || overflow} onClick={() => void confirm()}>{busy ? '加入中…' : '加入今日課表'}</button></footer>
   </TrainingSheet>;
 }

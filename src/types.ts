@@ -15,16 +15,20 @@ export type Exercise = {
   exerciseId?: string;
   name: string;
   sets: number;
-  weight: number;
+  weight: number | null;
   reps: number;
   entries?: ExerciseSetEntry[];
 };
 
-export type ExerciseSetEntry = {
-  id: string;
+export type CardioMetrics = { inclinePercent?: number; speedKmh?: number };
+export type SetDose = CardioMetrics & {
   weight: number | null;
   reps: number | null;
   durationSeconds: number | null;
+};
+
+export type ExerciseSetEntry = SetDose & {
+  id: string;
   completed: boolean;
 };
 
@@ -103,6 +107,7 @@ export type WorkoutItem = {
   note?: string;
   sessionNote?: string;
   templateName?: string;
+  templateId?: string;
   exerciseId: string;
   exerciseName: string;
   bodyPart: BodyPart;
@@ -122,6 +127,7 @@ export type CustomExercise = {
 };
 
 export type WorkoutDraft = {
+  activeItemKey?: string;
   checkoutRequestId?: string;
   trainingStartedAt?: string | null;
   workoutDate: string;
@@ -130,11 +136,11 @@ export type WorkoutDraft = {
   items: WorkoutItem[];
 };
 
-export type ProgressOverview = { sessionCount: number; trainingDays: number; totalSets: number; totalMinutes: number; favorite: string };
+export type ProgressOverview = { recent?: import("./lib/fourWeeks").FourWeeks; sessionCount: number; trainingDays: number; totalSets: number; totalMinutes: number; favorite: string };
 
 export type WorkoutTemplateItem = {
   phase?: "warmup" | "main" | "cooldown";
-  entries?: Array<Pick<ExerciseSetEntry, "weight" | "reps" | "durationSeconds">>;
+  entries?: SetDose[];
   note?: string;
   exerciseId: string;
   exerciseName: string;
@@ -194,3 +200,5 @@ export type AppConfig = {
   guildId: string;
   channelId: string;
 };
+
+export type SaveTemplate = (name: string, items: WorkoutTemplateItem[], original?: WorkoutTemplate) => Promise<WorkoutTemplate>;
