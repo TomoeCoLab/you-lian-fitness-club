@@ -6,6 +6,7 @@ import { loadWorkout, saveWorkout, clearWorkout, emptyWorkout } from "../src/lib
 import { loadMovementPreferences, saveMovementPreferences } from "../src/lib/movementPreferences.ts";
 import { exercises } from "../src/data/exercises.ts";
 import { formatCheckinTime } from "../src/lib/date.ts";
+import { saveGuestCheckin } from "../src/lib/guestStore.ts";
 import { videoNeedsReview, videoFrameClass } from "../src/lib/exerciseGuidance.ts";
 import { contentReviews } from "../src/data/contentReviews.generated.ts";
 import { diagramNeedsReplacement } from "../src/lib/contentAudit.ts";
@@ -81,6 +82,31 @@ test("submission recovery returns original result without another POST", async (
     assert.equal(result.record.id, "saved");
     assert.deepEqual(calls, ["GET /api/submissions/known"]);
   } finally { globalThis.fetch = original; }
+});
+
+test("unavailable photo storage explains recovery without committing a guest check-in", async () => {
+  const storage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const database = Object.getOwnPropertyDescriptor(globalThis, "indexedDB");
+  let writes = 0;
+  const photo = new File(["sample"], "test.png", { type: "image/png" });
+  const draft = { submissionId: "unsaved-photo" } as CheckinDraft;
+  try {
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true, value: { getItem: () => null, setItem: () => { writes++; } },
+    });
+    for (const [name, hint] of [["UnknownError", "一般視窗"], ["QuotaExceededError", "騰出空間"]]) {
+      const cause = new DOMException("Photo storage failed", name);
+      Object.defineProperty(globalThis, "indexedDB", { configurable: true, value: { open() { throw cause; } } });
+      await assert.rejects(saveGuestCheckin(draft, photo), error =>
+        error instanceof Error && error.cause === cause && error.message.includes(hint));
+    }
+    assert.equal(writes, 0);
+  } finally {
+    if (storage) Object.defineProperty(globalThis, "localStorage", storage);
+    else Reflect.deleteProperty(globalThis, "localStorage");
+    if (database) Object.defineProperty(globalThis, "indexedDB", database);
+    else Reflect.deleteProperty(globalThis, "indexedDB");
+  }
 });
 
 test("the journal and activity detail use the same Taipei clock for D1 and guest check-ins", () => {

@@ -95,6 +95,11 @@ function putPhoto(id: string, photo: File): Promise<void> {
     const request = store.put(photo, id);
     request.onsuccess = () => resolve();
     request.onerror = () => reject(request.error);
+  }).catch((cause: unknown) => {
+    const message = cause instanceof DOMException && cause.name === "QuotaExceededError"
+      ? "瀏覽器空間不足，照片未儲存。請先備份資料，騰出空間後再試。"
+      : "無法儲存照片。請檢查可用空間，若正在使用無痕模式，請改用一般視窗再試。";
+    throw new Error(message, { cause });
   });
 }
 
