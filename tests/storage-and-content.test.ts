@@ -122,11 +122,11 @@ test("service worker keeps unrelated caches and never intercepts auth or version
   const removed: string[] = [];
   runInNewContext(readFileSync(new URL("../public/sw.js", import.meta.url), "utf8"), {
     self: { addEventListener: (name: string, fn: (event: any) => void) => { handlers[name] = fn; }, clients: { claim: async () => {} }, location: { origin: "https://example.com" } },
-    caches: { keys: async () => ["other-app", "you-lian-shell-v2", "you-lian-shell-v3", "you-lian-shell-v4", "you-lian-shell-v5"], delete: async (key: string) => { removed.push(key); } }, URL,
+    caches: { keys: async () => ["other-app", "you-lian-shell-v2", "you-lian-shell-v3", "you-lian-shell-v4", "you-lian-shell-v5", "you-lian-shell-v6"], delete: async (key: string) => { removed.push(key); } }, URL,
   });
   let promise: Promise<unknown> | undefined;
   handlers.activate({ waitUntil: (value: Promise<unknown>) => { promise = value; } }); await promise;
-  assert.deepEqual(removed, ["you-lian-shell-v2", "you-lian-shell-v3", "you-lian-shell-v4"]);
+  assert.deepEqual(removed, ["you-lian-shell-v2", "you-lian-shell-v3", "you-lian-shell-v4", "you-lian-shell-v5"]);
   for (const path of ["/api/me", "/api/auth/discord", "/version.json"]) handlers.fetch({ request: { method: "GET", url: `https://example.com${path}` }, respondWith: () => assert.fail("private response must not be cached") });
 });
 
@@ -188,7 +188,7 @@ test("one visit caches the compiled app and a separate credits document for offl
   assert.equal(await visit("/club/shore.webp", "no-cors"), "/club/shore.webp");
   assert.equal(await visit("/fonts/yujiboku.woff2", "no-cors"), "/fonts/yujiboku.woff2");
   handlers.fetch({ request: { method: "GET", url: origin + "/club/shore.mp4" },
-    respondWith: () => assert.fail("byte ranges should be handled by the browser") });
+    respondWith: () => assert.fail("the full cover clip must stay out of the offline shell") });
   for (const photo of ["gym", "bell", "plate", "lift", "reach", "bend"]) {
     const path = "/club/" + photo;
     // On a high-DPI phone an unseen photo should still resolve to the cached smaller file.

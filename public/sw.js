@@ -1,4 +1,4 @@
-const CACHE_NAME = "you-lian-shell-v5";
+const CACHE_NAME = "you-lian-shell-v6";
 const PRECACHE = [
   "/",
   "/manifest.webmanifest",
@@ -52,8 +52,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/") || ["/version.json", "/ai-workouts", "/ai-workouts.md", "/llms.txt"].includes(url.pathname)) return;
 
-  // Video requests may use a partial response (206). Let the browser stream it.
-  // The independent poster is in the shell and remains visible when the clip is unavailable.
+  // The cover loads a short clip on demand. Keep only its poster in the offline shell.
   if (url.pathname === "/club/shore.mp4") return;
   if (request.mode === "navigate") {
     // A standalone credits document must never replace the cached workout app.

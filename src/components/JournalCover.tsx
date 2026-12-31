@@ -1,5 +1,5 @@
 import { Pause, Play } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 const poster = "/club/shore.webp";
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
@@ -15,10 +15,52 @@ export function JournalCover({ children }: { children: ReactNode }) {
   const playRequested = useRef(false);
   const canSeeFilm = useRef(true);
   const [unavailable, setUnavailable] = useState(false);
+  const [loadFilm, setLoadFilm] = useState(false);
+
+  const syncPlayback = useCallback(() => {
+    const video = reel.current;
+    if (!video) return;
+    if (!playRequested.current || !canSeeFilm.current || document.hidden) {
+      video.pause();
+    } else if (!video.hasAttribute("src")) {
+      setLoadFilm(true);
+    } else {
+      void video.play().catch(() => setPlaying(false));
+    }
+  }, []);
+
+  // The static host can return the entire file to a Range request. WebKit
+  // rejects that response on the first loop. Seek within a local copy instead.
+  useEffect(() => {
+    if (!loadFilm) return;
+    const video = reel.current!;
+    const controller = new AbortController();
+    let source: string | undefined;
+    async function load() {
+      try {
+        const response = await fetch("/club/shore.mp4", { signal: controller.signal });
+        if (response.status !== 200) throw new Error("Cover film unavailable");
+        const clip = await response.blob();
+        if (controller.signal.aborted) return;
+        source = URL.createObjectURL(clip);
+        video.src = source;
+        syncPlayback();
+      } catch {
+        if (!controller.signal.aborted) setUnavailable(true);
+      }
+    }
+    void load();
+    return () => {
+      controller.abort();
+      if (source) {
+        video.removeAttribute("src");
+        URL.revokeObjectURL(source);
+      }
+    };
+  }, [loadFilm, syncPlayback]);
 
   useLayoutEffect(() => {
     const cover = opening.current!;
-    const video = reel.current!;
     const page = cover.parentElement!;
     const sheet = cover.nextElementSibling!;
     const title = cover.querySelector("h1")!;
@@ -49,8 +91,7 @@ export function JournalCover({ children }: { children: ReactNode }) {
       const visible = edge > 10;
       if (canSeeFilm.current !== visible) {
         canSeeFilm.current = visible;
-        if (!visible) video.pause();
-        else if (playRequested.current && !document.hidden) void video.play().catch(() => setPlaying(false));
+        syncPlayback();
       }
     }
     const queue = () => { if (!frame) frame = requestAnimationFrame(follow); };
@@ -70,7 +111,7 @@ export function JournalCover({ children }: { children: ReactNode }) {
       window.removeEventListener("resize", reset);
       cancelAnimationFrame(frame);
     };
-  }, []);
+  }, [syncPlayback]);
 
   // Keep the poster on reduced motion / Save-Data and where inline playback is unavailable.
   useEffect(() => {
@@ -79,29 +120,21 @@ export function JournalCover({ children }: { children: ReactNode }) {
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
     function preferPoster() {
       playRequested.current = !reduced.matches && !connection?.saveData;
-      if (!playRequested.current || !canSeeFilm.current || document.hidden) {
-        video.pause();
-        return;
-      }
-      void video.play().catch(() => setPlaying(false));
+      syncPlayback();
     }
-    const pauseWhenHidden = () => {
-      if (document.hidden) video.pause();
-      else if (playRequested.current && canSeeFilm.current) void video.play().catch(() => setPlaying(false));
-    };
     preferPoster();
     reduced.addEventListener("change", preferPoster);
-    document.addEventListener("visibilitychange", pauseWhenHidden);
+    document.addEventListener("visibilitychange", syncPlayback);
     return () => {
       reduced.removeEventListener("change", preferPoster);
-      document.removeEventListener("visibilitychange", pauseWhenHidden);
+      document.removeEventListener("visibilitychange", syncPlayback);
       video.pause();
     };
-  }, []);
+  }, [syncPlayback]);
 
   return <section ref={opening} className="journal-opening" aria-label="訓練日誌封面">
     <div className="cover-film" aria-hidden="true">
-      <video ref={reel} poster={poster} src="/club/shore.mp4" width={1600} height={900}
+      <video ref={reel} poster={poster} width={1600} height={900}
         muted loop playsInline preload="none" disablePictureInPicture
         onPlaying={() => setPlaying(true)} onPause={() => setPlaying(false)} onError={() => setUnavailable(true)} />
       {unavailable && <img alt="" src={poster} />}
@@ -110,10 +143,8 @@ export function JournalCover({ children }: { children: ReactNode }) {
     {children}
     {!unavailable && <button className="cover-play" aria-label={playing ? "暫停封面影片" : "播放封面影片"}
       onClick={() => {
-        const video = reel.current!;
-        playRequested.current = video.paused;
-        if (playRequested.current) void video.play().catch(() => setUnavailable(true));
-        else video.pause();
+        playRequested.current = reel.current!.paused;
+        syncPlayback();
       }}>
       {playing ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" />}
     </button>}

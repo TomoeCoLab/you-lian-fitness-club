@@ -236,6 +236,32 @@ test("the film remains pinned as the journal slides over it and a manual pause s
   }
 });
 
+test("the cover only loads on request with reduced motion and loops without server byte ranges", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const requests: (string | undefined)[] = [];
+  await page.route("**/club/shore.mp4", route => {
+    requests.push(route.request().headers().range);
+    return route.fulfill({ status: 200, contentType: "video/mp4", path: "public/club/shore.mp4" });
+  });
+  await guest(page);
+  const film = page.locator(".cover-film video");
+  await expect(button(page, "播放封面影片")).toBeVisible();
+  expect(requests).toHaveLength(0);
+  await button(page, "播放封面影片").click();
+  await expect(film).toHaveAttribute("src", /^blob:/);
+  const playable = await film.evaluate((v: HTMLVideoElement) => !!v.canPlayType('video/mp4; codecs="avc1.4D401F"'));
+  if (playable) {
+    await expect(button(page, "暫停封面影片")).toBeVisible();
+    await film.evaluate((v: HTMLVideoElement) => { v.currentTime = v.duration - .3; });
+    await expect.poll(() => film.evaluate((v: HTMLVideoElement) =>
+      v.currentTime > .1 && v.currentTime < 2 && !v.paused && !v.error)).toBe(true);
+    await button(page, "暫停封面影片").click();
+    await button(page, "播放封面影片").click();
+    await expect(button(page, "暫停封面影片")).toBeVisible();
+  }
+  expect(requests).toEqual([undefined]);
+});
+
 test("landscape keeps the cover controls and the active routine above the bottom navigation", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await guest(page, 568, 320);
