@@ -6,6 +6,7 @@ import "./training-improvements.css";
 import "./navigation.css";
 import "./training-session.css";
 import "./programs.css";
+import "./equipment.css";
 import { PwaStatus } from "./components/PwaStatus";
 
 createRoot(document.getElementById("root")!).render(

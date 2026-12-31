@@ -20,10 +20,33 @@ export type Exercise = {
   entries?: ExerciseSetEntry[];
 };
 
-export type CardioMetrics = { inclinePercent?: number; speedKmh?: number };
-export type Recording = "weight" | "bodyweight" | "assisted" | "added";
-export type SetDose = CardioMetrics & {
+export type CardioMetrics = {
+  inclinePercent?: number;
+  inclineLevel?: number;
+  speedKmh?: number;
+  speedMph?: number;
+  level?: number;
+  rpm?: number;
+  watts?: number;
+  distanceMeters?: number;
+  stepsPerMinute?: number;
+  strokesPerMinute?: number;
+  metricsSource?: "manual";
+};
+export type StrengthRecording = "weight" | "bodyweight" | "assisted" | "added" | "level" | "assistedLevel";
+export type TimedRecording = "time" | "loadedTime" | "treadmill" | "bike" | "elliptical" | "stairs" | "rower" | "distance";
+export type Recording = StrengthRecording | TimedRecording;
+export type WeightUnit = "kg" | "lb";
+export type LoadBasis = "total" | "perHand" | "single" | "eachSide" | "left" | "right" | "split";
+export type EquipmentSettings = {
   recording?: Recording;
+  unit?: WeightUnit;
+  basis?: LoadBasis;
+  machineId?: string;
+};
+export type SetDose = CardioMetrics & EquipmentSettings & {
+  rightWeight?: number | null;
+  rightReps?: number | null;
   weight: number | null;
   reps: number | null;
   durationSeconds: number | null;
@@ -124,6 +147,7 @@ export type WorkoutItem = {
 };
 
 export type CustomExercise = {
+  recording?: Recording;
   id: string;
   name: string;
   bodyPart: BodyPart;

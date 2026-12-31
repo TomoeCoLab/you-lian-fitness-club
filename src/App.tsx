@@ -426,7 +426,7 @@ function App() {
     const fresh = !workout.items.length;
     if (!fresh && workout.workoutDate !== todayKey()) { setStaleWorkoutOpen(true); return; }
     const base = fresh ? emptyWorkout() : workout;
-    const items = fresh && template ? addTemplate(base, template, progressHistory) : base.items;
+    const items = fresh && template ? addTemplate(base, template, progressHistory, storageScope) : base.items;
     const next = unfinishedMovement(items, base.activeItemKey);
     if (!next) { if (items.length) checkoutWorkout(); return; }
     if (!updateWorkout({ ...base, items, activeItemKey: itemKey(next), trainingStartedAt: base.trainingStartedAt ?? new Date().toISOString() })) return;
@@ -562,7 +562,7 @@ function App() {
       {dataOpen ? <DataManagementDialog onTemplates={() => { setDataOpen(false); setGuideVersion(v => v + 1); navigate("guide", "custom"); }} localOnly={localOnly} workout={workout} onRestore={draft => { saveWorkout(draft, storageScope); setWorkout(draft); }} onRefresh={() => { setWorkout(loadWorkout(storageScope)); void loadCalendar(month); void loadGuideData(); }} onClose={closeData} /> : null}
       {staleWorkoutOpen ? <StaleWorkoutDialog unit={isCardioSequence(workout.items) ? "段" : "組"} onContinue={continueToday} remaining={workout.items.reduce((sum, item) => sum + item.entries.filter(entry => !entry.completed).length, 0)} date={workout.workoutDate} completedSets={completedWorkoutSets} onFinishPrevious={finishPreviousWorkout} onStartToday={startTodayWorkout} onClose={() => setStaleWorkoutOpen(false)} /> : null}
       {progressOpen && <TrainingSheet title="我的訓練進度" onClose={() => setProgressOpen(false)}>
-        <div className="training-sheet__body"><ProgressPanel history={progressHistory} overview={progressOverview} loading={guideDataLoading} error={guideError} /></div>
+        <div className="training-sheet__body"><ProgressPanel scope={storageScope} history={progressHistory} overview={progressOverview} loading={guideDataLoading} error={guideError} /></div>
       </TrainingSheet>}
       {toast && <div className={toast.error ? "toast toast--error" : "toast"} role={toast.error ? "alert" : "status"}>
         {toast.error ? <CircleAlert size={20} /> : <Check size={18} strokeWidth={3} />}{toast.message}

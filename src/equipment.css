@@ -1,0 +1,24 @@
+.gear-control { margin-block: 10px; border-block: 1px solid var(--line); color: var(--ink); }
+.gear-control summary { display: flex; gap: 10px; align-items: center; min-height: 56px; padding-block: 8px; font-size: 15px; font-weight: 750; cursor: pointer; list-style: none; }
+.gear-control summary::-webkit-details-marker { display: none; }
+.gear-control summary > span { flex: 1; overflow-wrap: anywhere; }
+.gear-control summary small { display: block; font-size: 13px; color: var(--muted); font-weight: 550; margin-top: 3px; }
+.gear-control[open] summary > svg:last-child { transform: rotate(180deg); }
+.gear-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; min-width: 0; padding: 8px 0; border: 0; margin: 0; align-items: end; }
+.gear-grid label { min-width: 0; display: grid; gap: 5px; font-weight: 700; font-size: 14px; }
+.gear-grid :is(input, select) { width: 100%; min-width: 0; min-height: 46px; background: white; color: var(--ink); border: 1px solid #bbb; padding: 8px; font-size: 16px; border-radius: 0; }
+.gear-add { grid-column: 1/-1; display: flex; gap: 8px; align-items: end; }
+.gear-add label { flex: 1; }
+.gear-add button, .gear-action { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 46px; border-radius: 30px; border: 1px solid var(--ink); background: white; padding: 8px 14px; font-size: 14px; font-weight: 750; }
+.gear-add button:disabled, .gear-action:disabled { opacity: .45; }
+.gear-control p, .gear-hint { margin: 6px 0 12px; color: var(--muted); line-height: 1.55; font-size: 14px; }
+.set-editor__row > .right-side { grid-column: 1; grid-row: 2; font-weight: 750; font-size: 14px; text-align: center; }
+.set-editor__row > small.set-description { grid-column: 1/-1; color: var(--muted); text-align: start; line-height: 1.5; font-size: 14px; }
+.interval-numbers { row-gap: 10px; }
+.interval-numbers > span:nth-child(odd) { padding-left: 0; border-left: 0; }
+.interval-numbers b { overflow-wrap: anywhere; }
+.interval-numbers:has(> :nth-child(3)) b { font-size: clamp(23px, 7vw, 34px); }
+.set-editor:has(.gear-control) { border-top: 0; margin-top: 0; }
+.set-editor .gear-control { border-top: 0; }
+.set-editor .row-unit { display: block; font-size: 12px; font-weight: 650; color: var(--muted); }
+.set-editor__heading > span:first-child { text-align: center; }

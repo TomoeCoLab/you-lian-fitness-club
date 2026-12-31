@@ -21,7 +21,9 @@ import { bodyParts, equipmentOptions, exercises } from "../data/exercises";
 import { builtInWorkoutTemplates, preparationRoutines } from "../data/workoutTemplates";
 import { latestExerciseSetEntries, progressSuggestion } from "../lib/progress";
 import { addTemplate, canCompleteSet, itemKey, phaseLabels, templateItems, unfinishedMovement } from "../lib/workoutPlan";
-import type { BodyPart, Checkin, CustomExercise, Equipment, ExerciseSetEntry, GuideExercise, WorkoutDraft, WorkoutItem, WorkoutTemplate, SaveTemplate } from "../types";
+import { recordingNames, recordingOptions } from "../lib/equipment";
+import { currentGear, preferredDose, rememberGear } from "../lib/gearPreferences";
+import type { Recording, BodyPart, Checkin, CustomExercise, Equipment, ExerciseSetEntry, GuideExercise, WorkoutDraft, WorkoutItem, WorkoutTemplate, SaveTemplate } from "../types";
 import { EquipmentIcon } from "./EquipmentIcon";
 import { ExerciseDiagram } from "./ExerciseDiagram";
 import { WorkoutSetEditor } from "./WorkoutSetEditor";
@@ -93,6 +95,7 @@ function loadGuideState(storageScope: string): GuideState {
 
 function makeEntry(exercise: GuideExercise, previous?: ExerciseSetEntry): ExerciseSetEntry {
   return {
+    ...previous,
     id: crypto.randomUUID(),
     weight: previous?.weight ?? null,
     reps: exercise.tracking === "reps" ? previous?.reps ?? exercise.recommendation.reps : null,
@@ -102,19 +105,21 @@ function makeEntry(exercise: GuideExercise, previous?: ExerciseSetEntry): Exerci
 }
 
 function makeMovementEntries(
-  movement: { id: string; name: string; tracking: "reps" | "time"; sets: number; reps: number | null; durationSeconds: number | null },
+  scope: string,
+  movement: { recording?: Recording; id: string; name: string; tracking: "reps" | "time"; sets: number; reps: number | null; durationSeconds: number | null },
   history: Checkin[],
   phase: "warmup" | "main" | "cooldown" = "main",
 ): ExerciseSetEntry[] {
-  const previous = latestExerciseSetEntries(movement.id, movement.name, phase, history);
+  const previous = latestExerciseSetEntries(movement.id, movement.name, phase, history, currentGear(scope, movement.id));
   const values = previous ?? Array.from({ length: movement.sets }, () => ({ weight: null, reps: movement.reps, durationSeconds: movement.durationSeconds }));
-  return values.slice(0, 100).map((entry) => ({
+  return values.slice(0, 100).map((entry) => preferredDose(scope, { exerciseId: movement.id, exerciseName: movement.name, tracking: movement.tracking }, {
+    ...entry,
     id: crypto.randomUUID(),
     weight: entry.weight,
     reps: movement.tracking === "reps" ? entry.reps ?? movement.reps : null,
     durationSeconds: movement.tracking === "time" ? entry.durationSeconds ?? movement.durationSeconds : null,
     completed: false,
-  }));
+  }, movement.recording));
 }
 
 function RestIntervalControl({ item, recommendedSeconds, disabled, onChange }: {
@@ -196,6 +201,7 @@ export function TrainingGuide({ position, storageScope, workout, templates, hist
   const [customName, setCustomName] = useState("");
   const [customBodyPart, setCustomBodyPart] = useState<BodyPart>("胸");
   const [customTracking, setCustomTracking] = useState<"reps" | "time">("reps");
+  const [customMode, setCustomMode] = useState<Recording | "">("");
   const [customBusy, setCustomBusy] = useState(false);
   const [customError, setCustomError] = useState("");
   const [libraryLaunch, setLibraryLaunch] = useState(launch);
@@ -258,7 +264,7 @@ export function TrainingGuide({ position, storageScope, workout, templates, hist
   const activeItem = selected ? workout.items.find((item) => item.exerciseId === selected.id) ?? null : null;
   const totalSets = workout.items.reduce((total, item) => total + item.entries.length, 0);
   const completedSets = workout.items.reduce((total, item) => total + completedCount(item), 0);
-  const suggestion = useMemo(() => selected ? progressSuggestion(selected, history) : null, [history, selected]);
+  const suggestion = useMemo(() => selected ? progressSuggestion(selected, history, currentGear(storageScope, selected.id)) : null, [history, selected, storageScope, activeItem?.entries]);
   const allTemplates = useMemo(() => [...builtInWorkoutTemplates, ...preparationRoutines, ...templates], [templates]);
   const currentItem = workout.items.find(item => itemKey(item) === trainingId) ?? workout.items.find((item) => item.entries.some((entry) => !entry.completed)) ?? workout.items[0] ?? null;
   const currentEntry = currentItem?.entries.find((entry) => !entry.completed) ?? currentItem?.entries.at(-1) ?? null;
@@ -333,12 +339,16 @@ export function TrainingGuide({ position, storageScope, workout, templates, hist
     setCustomError("");
     try {
     const custom = await onCreateCustomExercise({ name, bodyPart: customBodyPart, tracking: customTracking, restSeconds: 60 });
+    if (customMode) {
+      try { rememberGear(storageScope, custom.id, { ...currentGear(storageScope, custom.id), recording: customMode }); }
+      catch { setNotice("未能保存器材偏好。"); }
+    }
     if (!updateItems([...workout.items, {
       instanceId: crypto.randomUUID(), exerciseId: custom.id, exerciseName: custom.name, bodyPart: custom.bodyPart, tracking: custom.tracking,
       restSeconds: custom.restSeconds, custom: true,
-      entries: makeMovementEntries({ id: custom.id, name: custom.name, tracking: custom.tracking, sets: 1, reps: custom.tracking === "reps" ? 10 : null, durationSeconds: custom.tracking === "time" ? 30 : null }, history),
+      entries: makeMovementEntries(storageScope, { id: custom.id, name: custom.name, recording: customMode || undefined, tracking: custom.tracking, sets: 1, reps: custom.tracking === "reps" ? 10 : null, durationSeconds: custom.tracking === "time" ? 30 : null }, history),
     }])) return;
-    setCustomName("");
+    setCustomName(""); setCustomMode("");
     setCustomOpen(false);
     setBasketOpen(true);
     } catch {
@@ -358,14 +368,14 @@ export function TrainingGuide({ position, storageScope, workout, templates, hist
         bodyPart: selected.bodyParts[0],
         tracking: selected.tracking,
         restSeconds: selected.recommendation.restSeconds,
-        entries: makeMovementEntries({ id: selected.id, name: selected.name, tracking: selected.tracking, sets: selected.recommendation.sets, reps: selected.recommendation.reps, durationSeconds: selected.recommendation.durationSeconds }, history),
+        entries: makeMovementEntries(storageScope, { id: selected.id, name: selected.name, tracking: selected.tracking, sets: selected.recommendation.sets, reps: selected.recommendation.reps, durationSeconds: selected.recommendation.durationSeconds }, history),
       },
     ]);
   };
 
   const addExercise = (exercise: GuideExercise) => {
     if (staleWorkout || workout.items.some(item => item.exerciseId === exercise.id)) return;
-    if (updateItems([...workout.items, { instanceId: crypto.randomUUID(), exerciseId: exercise.id, exerciseName: exercise.name, bodyPart: exercise.bodyParts[0], tracking: exercise.tracking, restSeconds: exercise.recommendation.restSeconds, entries: makeMovementEntries({ id: exercise.id, name: exercise.name, tracking: exercise.tracking, sets: exercise.recommendation.sets, reps: exercise.recommendation.reps, durationSeconds: exercise.recommendation.durationSeconds }, history) }])) setAddedName(exercise.name);
+    if (updateItems([...workout.items, { instanceId: crypto.randomUUID(), exerciseId: exercise.id, exerciseName: exercise.name, bodyPart: exercise.bodyParts[0], tracking: exercise.tracking, restSeconds: exercise.recommendation.restSeconds, entries: makeMovementEntries(storageScope, { id: exercise.id, name: exercise.name, tracking: exercise.tracking, sets: exercise.recommendation.sets, reps: exercise.recommendation.reps, durationSeconds: exercise.recommendation.durationSeconds }, history) }])) setAddedName(exercise.name);
   };
   const openTraining = (id: string) => {
     if (staleWorkout) { onStale(); return; }
@@ -414,7 +424,7 @@ export function TrainingGuide({ position, storageScope, workout, templates, hist
   const undo = undoItems ? <button className="plan-add" onClick={() => updateItems(undoItems)}>復原剛才刪除的內容</button> : null;
 
   const applyTemplate = (template: WorkoutTemplate) => {
-    if (!updateItems(addTemplate(workout, template, history))) return false;
+    if (!updateItems(addTemplate(workout, template, history, storageScope))) return false;
     closeLibrary();
     setBasketOpen(true);
     return true;
@@ -427,7 +437,7 @@ export function TrainingGuide({ position, storageScope, workout, templates, hist
   const guideExercise = exercises.find(exercise => exercise.id === guideId);
   const overlays = <>
     {basketOpen ? <WorkoutPlanSheet onStale={() => { setBasketOpen(false); onStale(); }} onReplace={setReplacement} onAi={() => setAiOpen(true)} workout={workout} stale={staleWorkout} onSave={saveCurrentTemplate} onClose={() => setBasketOpen(false)} onStart={openTraining} onGuide={setGuideId} onChange={next => { setNotice(""); setAddedName(""); setUndoItems(null); return onWorkoutChange(next); }} onBrowse={() => { setBasketOpen(false); setTrainingMode(false); }} onCheckout={() => { setBasketOpen(false); onCheckout(); }} /> : null}
-    {aiOpen ? <AiWorkoutSheet onSave={onSaveTemplate} scope={storageScope} workout={workout} customs={customExercises} onCreate={onCreateCustomExercise} onClose={() => setAiOpen(false)} onImport={items => { if (staleWorkout) throw new Error('請先處理前次未完成的訓練'); if (!updateItems([...workout.items, ...items])) throw new Error('無法儲存，請先檢查瀏覽器空間。'); setBasketOpen(true); }} /> : null}
+    {aiOpen ? <AiWorkoutSheet onSave={onSaveTemplate} scope={storageScope} workout={workout} customs={customExercises.map(c => ({ ...c, recording: currentGear(storageScope, c.id).recording }))} onCreate={onCreateCustomExercise} onClose={() => setAiOpen(false)} onImport={items => { if (staleWorkout) throw new Error('請先處理前次未完成的訓練'); if (!updateItems([...workout.items, ...items])) throw new Error('無法儲存，請先檢查瀏覽器空間。'); setBasketOpen(true); }} /> : null}
     {guideExercise ? <ExerciseGuideSheet key={guideExercise.id} exercise={guideExercise} onClose={() => setGuideId(null)} added={workout.items.some(item => item.exerciseId === guideExercise.id)} onAdd={trainingMode || basketOpen ? undefined : () => addExercise(guideExercise)} /> : null}
     {replaceItem && <ReplaceMovement item={replaceItem} onClose={() => setReplacement(null)} onReplace={(target, weight) => {
       const next = substituteMovement(workout.items, itemKey(replaceItem), target, weight);
@@ -475,7 +485,7 @@ export function TrainingGuide({ position, storageScope, workout, templates, hist
             {nextSet >= 0 && <button onClick={() => setReplacement(itemKey(currentItem))}><ArrowRightLeft size={17} />替換動作</button>}
           </div>
           {currentItem.note && <p className="training-context-note">{currentItem.note}</p>}
-          <WorkoutSetEditor key={itemKey(currentItem)} item={currentItem} disabled={false} onChange={updateTrainingEntry} onComplete={completeTrainingEntry}
+          <WorkoutSetEditor scope={storageScope} onApply={entries => updateItems(workout.items.map(m => m === currentItem ? { ...m, entries } : m))} key={itemKey(currentItem)} item={currentItem} disabled={false} onChange={updateTrainingEntry} onComplete={completeTrainingEntry}
             onRemove={removeTrainingEntry} onTimer={entry => setTimer(startTimer(entry, "work", entry.durationSeconds!))} />
           {undo}
           <button className="add-set-button" disabled={currentItem.entries.length >= 20} onClick={() => updateItems(workout.items.map(item => item === currentItem
@@ -567,7 +577,7 @@ export function TrainingGuide({ position, storageScope, workout, templates, hist
                   rememberMovement(item.id);
                   if (!existing && !updateItems([...workout.items, { instanceId: crypto.randomUUID(), exerciseId: item.id, exerciseName: item.name,
                     bodyPart: item.bodyPart, tracking: item.tracking, restSeconds: item.restSeconds, custom: true,
-                    entries: makeMovementEntries({ id: item.id, name: item.name, tracking: item.tracking, sets: 1,
+                    entries: makeMovementEntries(storageScope, { id: item.id, name: item.name, tracking: item.tracking, sets: 1,
                       reps: item.tracking === "reps" ? 10 : null, durationSeconds: item.tracking === "time" ? 30 : null }, history) }])) return;
                   setBasketOpen(true);
                 }}><strong>{item.name}</strong><small>{item.bodyPart} · {item.tracking === "time" ? "計時" : "次數"}</small>{existing ? <Check size={16} /> : <Plus size={16} />}</button>
@@ -625,7 +635,7 @@ export function TrainingGuide({ position, storageScope, workout, templates, hist
             <>
               <p className="training-context-note">{phaseLabels[activeItem.phase ?? "main"]}{activeItem.note ? ` · ${activeItem.note}` : ""}。同名動作有多個階段時，請由「今日課表」切換。</p>
               <SessionNoteField item={activeItem} disabled={staleWorkout} onChange={(sessionNote) => updateItem(itemKey(activeItem), { sessionNote })} />
-              <WorkoutSetEditor key={itemKey(activeItem)} item={activeItem} disabled={staleWorkout} onChange={updateEntry} onComplete={completeEntry} onRemove={removeEntry} onTimer={entry => setTimer(startTimer(entry, "work", entry.durationSeconds!))} />
+              <WorkoutSetEditor scope={storageScope} onApply={entries => updateItems(workout.items.map(m => m === activeItem ? { ...m, entries } : m))} key={itemKey(activeItem)} item={activeItem} disabled={staleWorkout} onChange={updateEntry} onComplete={completeEntry} onRemove={removeEntry} onTimer={entry => setTimer(startTimer(entry, "work", entry.durationSeconds!))} />
               <button className="add-set-button" disabled={staleWorkout || activeItem.entries.length >= 20} onClick={addSet}><Plus size={19} />新增一組</button>
               <RestIntervalControl item={activeItem} recommendedSeconds={selected.recommendation.restSeconds} disabled={staleWorkout} onChange={(restSeconds) => updateItem(itemKey(activeItem), { restSeconds })} />
             </>
@@ -666,7 +676,11 @@ export function TrainingGuide({ position, storageScope, workout, templates, hist
       {customOpen ? <TrainingSheet title="建立自訂動作" onClose={() => { if (!customBusy) setCustomOpen(false); }}>
         <form className="custom-exercise-dialog" onSubmit={(event) => { event.preventDefault(); void createCustomExercise(); }}>
           <label><span>動作名稱</span><input autoFocus required disabled={customBusy} value={customName} maxLength={50} onChange={(event) => setCustomName(event.target.value)} placeholder="例如：農夫走路" /></label>
-          <div><label><span>主要部位</span><select disabled={customBusy} value={customBodyPart} onChange={(event) => setCustomBodyPart(event.target.value as BodyPart)}>{bodyParts.filter((item): item is BodyPart => item !== "全部").map((item) => <option key={item}>{item}</option>)}</select></label><label><span>紀錄方式</span><select disabled={customBusy} value={customTracking} onChange={(event) => setCustomTracking(event.target.value as "reps" | "time")}><option value="reps">次數</option><option value="time">時間</option></select></label></div>
+          <div><label><span>主要部位</span><select disabled={customBusy} value={customBodyPart} onChange={(event) => setCustomBodyPart(event.target.value as BodyPart)}>{bodyParts.filter((item): item is BodyPart => item !== "全部").map((item) => <option key={item}>{item}</option>)}</select></label><label><span>紀錄方式</span><select disabled={customBusy} value={customTracking} onChange={(event) => { setCustomTracking(event.target.value as "reps" | "time"); setCustomMode(""); }}><option value="reps">次數</option><option value="time">時間</option></select></label></div>
+          <label><span>器材記錄類型</span><select disabled={customBusy} value={customMode} onChange={e => setCustomMode(e.target.value as Recording | "")}>
+            <option value="">依動作判斷</option>
+            {recordingOptions(customTracking === "time").map(key => <option value={key} key={key}>{recordingNames[key]}</option>)}
+          </select></label>
           <p>{storageScope === 'guest' ? '訪客自訂動作保存在這個瀏覽器。' : '自訂動作由伺服器成員共用，可直接選用已有項目。'}</p>
           {customName.trim() ? <ul>{customExercises.filter(item => item.name.includes(customName.trim())).slice(0, 5).map(item => <li key={item.id}>{item.name} · {item.bodyPart} · {item.tracking === 'time' ? '計時' : '次數'}（已有項目）</li>)}</ul> : null}
           {customError ? <p role="alert">{customError}</p> : null}

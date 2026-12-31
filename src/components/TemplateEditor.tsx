@@ -5,12 +5,16 @@ import { exercises } from "../data/exercises";
 import { exerciseAliases } from "../lib/exerciseGuidance";
 import { hasMetrics, metricsFromNote, templateDoses } from "../lib/cardio";
 import { phaseLabels } from "../lib/workoutPlan";
+import { CardioFields, LoadFields, ModeFields } from "./EquipmentFields";
+import { doseSettings, reviseDose } from "../lib/gearPreferences";
+import { timedRecording } from "../lib/cardio";
+import { legacyWeight } from "../lib/equipment";
 import { TrainingSheet } from "./TrainingSheet";
 
 type Row = WorkoutTemplateItem & { key: string; entries: SetDose[] };
 const makeRow = (item: WorkoutTemplateItem): Row => ({ ...item, key: crypto.randomUUID(), entries: templateDoses(item) });
 const toItem = ({ key: _key, ...row }: Row): WorkoutTemplateItem => ({
-  ...row, sets: row.entries.length, weight: row.entries[0].weight, reps: row.entries[0].reps, durationSeconds: row.entries[0].durationSeconds,
+  ...row, sets: row.entries.length, weight: legacyWeight(row.entries[0]), reps: row.entries[0].reps, durationSeconds: row.entries[0].durationSeconds,
 });
 
 export function TemplateEditor({ original, copy, customs, onSave, onSaved, onClose }: {
@@ -105,13 +109,12 @@ export function TemplateEditor({ original, copy, customs, onSave, onSaved, onClo
                 <div className="editor-pair">
                   <label>{timed ? "時間（秒）" : "次數"}<input type="number" inputMode="numeric" min="1" max={timed ? 86400 : 1000} required
                     value={(timed ? set.durationSeconds : set.reps) ?? ""} onChange={e => dose(row, j, { [timed ? "durationSeconds" : "reps"]: e.target.value === "" ? null : e.target.valueAsNumber })} /></label>
-                  <label>重量（kg）<input type="number" min="0" max="1000" step="any" inputMode="decimal" value={set.weight ?? ""} placeholder="選填" onChange={e => dose(row, j, { weight: e.target.value === "" ? null : e.target.valueAsNumber })} /></label>
-                  {timed && <>
-                    <label>坡度（%）<input type="number" min="-100" max="100" step="any" inputMode="decimal" placeholder="選填" value={set.inclinePercent ?? ""} onChange={e => dose(row, j, { inclinePercent: e.target.value === "" ? undefined : e.target.valueAsNumber })} /></label>
-                    <label>速度（km/h）<input type="number" min="0" max="200" step="any" inputMode="decimal" placeholder="選填" value={set.speedKmh ?? ""} onChange={e => dose(row, j, { speedKmh: e.target.value === "" ? undefined : e.target.valueAsNumber })} /></label>
-                  </>}
+                  <ModeFields settings={doseSettings(set, row)} timed={timed} onChange={settings => dose(row, j, reviseDose(set, row, settings))} />
+                  <LoadFields set={set} mode={doseSettings(set, row).recording!} onChange={patch => dose(row, j, patch)} />
+                  {timed && <CardioFields key={timedRecording(row.exerciseName, set)} mode={timedRecording(row.exerciseName, set)}
+                    values={set} onChange={patch => dose(row, j, patch)} />}
                 </div>
-                {hasMetrics(hint) && !hasMetrics(set) && <button type="button" onClick={() => dose(row, j, hint)}>從說明帶入坡度與速度</button>}
+                {hasMetrics(hint) && !hasMetrics(set) && timedRecording(row.exerciseName, set) === "treadmill" && <button type="button" onClick={() => dose(row, j, hint)}>從說明帶入坡度與速度</button>}
               </div>)}
               <button className="plan-add" type="button" disabled={row.entries.length >= 20} onClick={() => update(row, { entries: [...row.entries, { ...row.entries.at(-1)! }] })}><Plus size={16} />新增一組</button>
             </div>

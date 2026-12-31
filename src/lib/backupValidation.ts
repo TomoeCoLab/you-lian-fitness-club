@@ -1,4 +1,4 @@
-import { readEquipment } from "./equipment";
+import { readEquipment, maxLoad, validRecording } from "./equipment";
 
 type Data = Record<string, unknown>;
 const record = (value: unknown): value is Data => !!value && typeof value === "object" && !Array.isArray(value);
@@ -14,7 +14,7 @@ const phase = (value: unknown) => value === undefined || value === "warmup" || v
 const tracking = (value: unknown) => value === "time" || value === "reps";
 
 function validDose(value: Data) {
-  return (value.weight === null || number(value.weight, 1000))
+  return (value.weight === null || number(value.weight, maxLoad(value.unit)))
     && (value.reps === null || count(value.reps, 1000, 0))
     && (value.durationSeconds === null || count(value.durationSeconds, 86400, 0))
     && !!readEquipment(value, value.durationSeconds != null);
@@ -72,5 +72,5 @@ export function validBackupTemplate(value: unknown): boolean {
 
 export function validBackupCustom(value: unknown): boolean {
   return record(value) && required(value.id) && required(value.name, 50) && parts.has(value.bodyPart)
-    && tracking(value.tracking) && count(value.restSeconds, 3600, 0) && date(value.createdAt);
+    && tracking(value.tracking) && (value.recording === undefined || validRecording(value.recording, value.tracking === "time")) && count(value.restSeconds, 3600, 0) && date(value.createdAt);
 }

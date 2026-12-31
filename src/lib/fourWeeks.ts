@@ -1,12 +1,15 @@
-import type { Checkin, Exercise } from "../types";
+import type { Checkin, Exercise, SetDose, Recording, LoadBasis } from "../types";
 import { todayKey } from "./date";
 import { canonicalExerciseId } from "./exerciseGuidance";
-import { recordingFor } from "./equipment";
+import { comparableLoad, comparisonGroup, isAssisted, isLevel, kilograms, recordingFor, repetitions, round } from "./equipment";
 
 type Session = Pick<Checkin, "date" | "exercises" | "durationMinutes">;
 export type WeekTotals = { start: string; end: string; days: number; sessions: number; sets: number; minutes: number };
-type MovementWeek = { sets: number; reps: number; seconds: number; peak: { kg: number; reps: number } | null };
-type Movement = { id: string; name: string; timed: boolean; assisted: boolean; weeks: MovementWeek[] };
+type Peak = { kg: number; reps: number };
+type MovementWeek = { sets: number; reps: number; seconds: number; peak: Peak | null;
+  rightPeak?: Peak; levelPeak?: { level: number; reps: number };
+};
+type Movement = { id: string; exerciseId?: string; machineId?: string; basis?: LoadBasis; mode: Recording; name: string; timed: boolean; assisted: boolean; weeks: MovementWeek[] };
 export type FourWeeks = { weeks: WeekTotals[]; movements: Movement[] };
 
 function shift(day: string, delta: number) {
@@ -40,15 +43,15 @@ export function fourWeeks(sessions: Session[], today = todayKey()): FourWeeks {
     if (!seen.has(session.date)) week.days++;
     seen.add(session.date);
     for (const exercise of session.exercises) {
-      const entries = exercise.entries?.filter(e => e.completed)
+      const entries: SetDose[] = exercise.entries?.filter(e => e.completed)
         ?? Array.from({ length: exercise.sets }, () => ({ weight: exercise.weight, reps: exercise.reps, durationSeconds: null }));
       for (const entry of entries) {
         const timed = entry.durationSeconds != null;
         const mode = recordingFor(entry, exercise.exerciseId, exercise.name);
-        const id = movementKey(exercise, timed) + (timed ? "" : ":" + mode);
+        const id = movementKey(exercise, timed) + ":" + comparisonGroup(entry, exercise.exerciseId, exercise.name);
         let movement = movements.get(id);
         if (!movement) {
-          movement = { id, name: exercise.name, timed, assisted: mode === "assisted",
+          movement = { id, exerciseId: exercise.exerciseId, machineId: entry.machineId, mode, basis: entry.basis, name: exercise.name, timed, assisted: isAssisted(mode),
             weeks: weeks.map(() => ({ sets: 0, reps: 0, seconds: 0, peak: null })) };
           movements.set(id, movement);
         }
@@ -56,11 +59,22 @@ export function fourWeeks(sessions: Session[], today = todayKey()): FourWeeks {
         week.sets++;
         point.sets++;
         point.seconds += entry.durationSeconds ?? 0;
-        point.reps += entry.reps ?? 0;
-        if (!timed && entry.weight != null && entry.reps != null &&
-          (!point.peak || (movement.assisted ? entry.weight < point.peak.kg : entry.weight > point.peak.kg)
-            || (entry.weight === point.peak.kg && entry.reps > point.peak.reps))) {
-          point.peak = { kg: entry.weight, reps: entry.reps };
+        point.reps += repetitions(entry);
+        if (timed || entry.reps == null) continue;
+        const load = comparableLoad(entry, mode);
+        const better = (value: number, reps: number, previous?: number, previousReps = 0) =>
+          previous == null || (movement.assisted ? value < previous : value > previous) || (value === previous && reps > previousReps);
+        if (isLevel(mode)) {
+          if (load != null && better(load, entry.reps, point.levelPeak?.level, point.levelPeak?.reps))
+            point.levelPeak = { level: load, reps: entry.reps };
+          continue;
+        }
+        if (load != null && better(load, entry.reps, point.peak?.kg, point.peak?.reps)) {
+          point.peak = { kg: load, reps: entry.reps };
+        }
+        if (entry.basis === "split" && entry.rightWeight != null && entry.rightReps != null) {
+          const kg = round(kilograms(entry.rightWeight, entry.unit), 3);
+          if (better(kg, entry.rightReps, point.rightPeak?.kg, point.rightPeak?.reps)) point.rightPeak = { kg, reps: entry.rightReps };
         }
       }
     }

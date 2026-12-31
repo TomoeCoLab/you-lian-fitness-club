@@ -1,11 +1,13 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Check, ChevronRight, Pause, PencilLine, Play, RotateCcw, Settings2, SkipBack, SkipForward } from "lucide-react";
-import { clockLabel, durationLabel, displayMetrics, hasMetrics, metricsFromNote, metricsLabel, speedLabel, treadmillSummary } from "../lib/cardio";
+import { clockLabel, durationLabel, displayMetrics, hasMetrics, metricsFromNote, metricsLabel, metricParts, timedRecording, treadmillSummary } from "../lib/cardio";
 import { itemKey, phaseLabels, canCompleteSet } from "../lib/workoutPlan";
 import { todayKey } from "../lib/date";
 import { advanceIntervals, intervalBlock, returnToInterval, type IntervalChange } from "../lib/intervals";
 import { adjustTimer, startTimer, type Countdown } from "../lib/timer";
-import type { ExerciseSetEntry, WorkoutItem } from "../types";
+import { CardioFields, GearControl, LoadFields } from "./EquipmentFields";
+import { gearBook, profileFor, rememberGear } from "../lib/gearPreferences";
+import type { ExerciseSetEntry, WorkoutItem, SetDose } from "../types";
 import { useSeconds } from "./RestTimer";
 import { useTrainingOption, useWorkoutWakeLock } from "./useWorkoutWakeLock";
 
@@ -33,8 +35,14 @@ export function CardioTraining({ scope, date, items, index, timer, onTimer, onCo
   const wake = useWorkoutWakeLock(keepAwake && running);
   const confirm = !!timer && !resting && seconds > 0 && confirmId === entry.id;
   const fromNote = metricsFromNote(item.note);
-  const inferred = !hasMetrics(entry) && hasMetrics(fromNote);
-  const metrics = displayMetrics(entry, item.note);
+  const inferred = !hasMetrics(entry) && entry.metricsSource !== "manual" && hasMetrics(fromNote) && timedRecording(item.exerciseName, entry) === "treadmill";
+  const mode = timedRecording(item.exerciseName, entry);
+  const metrics = { ...displayMetrics(entry, item.note), recording: mode };
+  const readings = metricParts(metrics, entry.actualSeconds ?? entry.durationSeconds);
+  if (mode === "treadmill") {
+    if (!readings.some(m => m.label === "坡度")) readings.unshift({ label: "坡度", value: "—", unit: "%" });
+    if (!readings.some(m => m.label === "速度")) readings.push({ label: "速度", value: "—", unit: "km/h" });
+  }
   const adjusted = !inferred && hasMetrics(fromNote) && metricsLabel(metrics) !== metricsLabel(fromNote);
   const { first, end, segments: block } = intervalBlock(items, index);
   const segments = block.map(({ movement, set }) => ({
@@ -86,7 +94,7 @@ export function CardioTraining({ scope, date, items, index, timer, onTimer, onCo
     onCommit(items.map((m, i) => {
       if (i < first || i >= end) return m;
       const hints = metricsFromNote(m.note);
-      return { ...m, entries: m.entries.map(set => !set.completed && !hasMetrics(set) ? { ...set, ...hints } : set) };
+      return { ...m, entries: m.entries.map(set => !set.completed && !hasMetrics(set) && set.metricsSource !== "manual" && timedRecording(m.exerciseName, set) === "treadmill" ? { ...set, ...hints } : set) };
     }));
   };
   return <section className="interval-session">
@@ -96,12 +104,11 @@ export function CardioTraining({ scope, date, items, index, timer, onTimer, onCo
       <div><span role="status">{timer ? !seconds ? resting ? "休息完成" : "本段時間到" : running ? resting ? "休息中" : "本段剩餘" : "已暫停" : entry.completed ? "已完成" : "本段時間"}</span>
         <span>{clockLabel(before)} – {clockLabel(before + planned)}</span></div>
       <strong role="timer">{clockLabel(timer ? seconds : entry.completed ? entry.actualSeconds ?? planned : planned)}</strong>
-      <div className="interval-numbers">
-        <span>坡度<b>{metrics.inclinePercent ?? "—"} <small>%</small></b></span>
-        <span>速度<b>{metrics.speedKmh == null ? "—" : speedLabel(metrics.speedKmh)} <small>km/h</small></b></span>
-      </div>
+      {readings.length > 0 ? <div className="interval-numbers">
+        {readings.map(part => <span key={part.label}>{part.label}<b>{part.value} <small>{part.unit}</small></b></span>)}
+      </div> : <span>可在本段設定填寫器材數值</span>}
     </div>
-    <div className="interval-chart" role="img" aria-label={segments.map((s, i) => `第 ${i + 1} 段 ${durationLabel(s.seconds)} ${metricsLabel(s.values)}`).join("，")}>
+    {segments.length > 1 && <div className="interval-chart" role="img" aria-label={segments.map((s, i) => `第 ${i + 1} 段 ${durationLabel(s.seconds)} ${metricsLabel(s.values)}`).join("，")}>
       {segments.map(({ set, values, seconds: duration }) => {
         const height = hasSlope ? Math.abs(values.inclinePercent ?? 0) : duration;
         return <span key={set.id} data-current={set === entry} style={{ flexGrow: Math.max(.5, duration * segments.length / Math.max(total, 1)) }}>
@@ -109,7 +116,7 @@ export function CardioTraining({ scope, date, items, index, timer, onTimer, onCo
           <i style={{ height: 6 + 40 * height / max }} />
         </span>;
       })}
-    </div>
+    </div>}
     <div className="interval-progress"><span>已完成 {durationLabel(done)}</span><span>共 {durationLabel(total)}</span></div>
     {estimate && <p className="interval-estimate">{estimate}</p>}
     {item.note && <p className="interval-note">{adjusted && <strong>原課表備註（本段數值已調整）<br /></strong>}{item.note}</p>}
@@ -127,24 +134,16 @@ export function CardioTraining({ scope, date, items, index, timer, onTimer, onCo
     </div>
     {notesOpen && <textarea aria-label="本次動作備註" maxLength={200} rows={2} placeholder="記錄本段的感受或調整" value={item.sessionNote ?? ""}
       onChange={e => onCommit(items.map(m => m === item ? { ...m, sessionNote: e.target.value } : m))} />}
-    {editing && !timer && <form className="interval-edit" key={entry.id} onSubmit={event => {
-      event.preventDefault();
-      const data = new FormData(event.currentTarget);
-      const read = (key: string) => data.get(key) === "" ? undefined : Number(data.get(key));
-      const restSeconds = Number(data.get("rest"));
-      if (onCommit(fields({ durationSeconds: Number(data.get("duration")), inclinePercent: read("incline"), speedKmh: read("speed"),
-        weight: read("weight") ?? null }).map((m, i) => i === index ? { ...m, restSeconds } : m))) setEditing("");
-    }}>
-      <div className="editor-pair">
-        <label>時間（秒）<input name="duration" required type="number" min="1" max="86400" defaultValue={planned} inputMode="numeric" /></label>
-        <label>段後休息（秒）<input name="rest" required type="number" min="0" max="3600" defaultValue={item.restSeconds} inputMode="numeric" /></label>
-        <label>坡度（%）<input name="incline" type="number" min="-100" max="100" step="any" defaultValue={metrics.inclinePercent} inputMode="decimal" /></label>
-        <label>速度（km/h）<input name="speed" type="number" min="0" max="200" step="any" defaultValue={metrics.speedKmh} inputMode="decimal" /></label>
-        <label>負重（kg）<input name="weight" type="number" min="0" max="1000" step="any" defaultValue={entry.weight ?? ""} inputMode="decimal" /></label>
-      </div>
-      <button className="primary-button" type="submit">套用本段設定</button>
-      {!entry.completed && <button type="button" onClick={onReplace}>替換動作</button>}
-    </form>}
+    {editing && !timer && <div>
+      <GearControl item={item} scope={scope} disabled={false}
+        onApply={entries => onCommit(items.map(m => m === item ? { ...m, entries } : m))} />
+      <IntervalEditor scope={scope} key={[entry.id, entry.unit, entry.recording, entry.machineId].join(":")} item={item} entry={entry}
+        onReplace={onReplace} onSave={(values, restSeconds) => {
+          if (!onCommit(fields(values).map((m, i) => i === index ? { ...m, restSeconds } : m))) return false;
+          setEditing("");
+          return true;
+        }} />
+    </div>}
     <div className="timer-options">
       <label><input type="checkbox" checked={auto} onChange={e => setAuto(e.target.checked)} />自動換段</label>
       <label><input type="checkbox" disabled={wake === "unsupported"} checked={keepAwake && wake !== "unsupported"}
@@ -161,7 +160,7 @@ export function CardioTraining({ scope, date, items, index, timer, onTimer, onCo
     }}>取消完成本段</button>}
     <footer className="interval-actions">
       {confirm && <div className="interval-confirm" role="group" aria-label="提早結束本段">
-        <span>只記錄已跑的 {clockLabel(Math.max(0, planned - seconds))}</span>
+        <span>只記錄已做的 {clockLabel(Math.max(0, planned - seconds))}</span>
         <button onClick={() => setConfirm("")}>取消</button>
         <button disabled={seconds >= planned} onClick={() => finish(true)}>確認提早結束</button>
       </div>}
@@ -185,4 +184,34 @@ export function CardioTraining({ scope, date, items, index, timer, onTimer, onCo
         }}><SkipForward /><span>{resting ? "略過休息" : next ? "下一段" : "提早結束"}</span></button>
     </footer>
   </section>;
+}
+
+function IntervalEditor({ scope, item, entry, onSave, onReplace }: {
+  scope: string; item: WorkoutItem; entry: ExerciseSetEntry;
+  onSave: (values: SetDose, rest: number) => boolean; onReplace: () => void;
+}) {
+  const mode = timedRecording(item.exerciseName, entry);
+  const [values, setValues] = useState<SetDose>(() => ({ ...entry, ...displayMetrics(entry, item.note), recording: mode }));
+  const [profile] = useState(() => profileFor(gearBook(scope, item.exerciseId), entry.machineId));
+  const update = (patch: Partial<SetDose>) => setValues(v => ({ ...v, ...patch }));
+  return <form className="interval-edit" onSubmit={event => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    if (!canCompleteSet("time", values) || !onSave(values, Number(data.get("rest")))) return;
+    try {
+      rememberGear(scope, item.exerciseId, { ...profile, recording: mode, unit: values.unit,
+        speedUnit: values.speedMph != null ? "speedMph" : values.level != null ? "level" : "speedKmh",
+        slopeUnit: values.inclineLevel != null ? "inclineLevel" : "inclinePercent" });
+    } catch { /* The updated set was persisted independently of display preferences. */ }
+  }}>
+    <div className="editor-pair">
+      <label>時間（秒）<input name="duration" required type="number" min="1" max="86400" inputMode="numeric"
+        value={values.durationSeconds ?? ""} onChange={e => update({ durationSeconds: e.target.value === "" ? null : e.target.valueAsNumber })} /></label>
+      <label>段後休息（秒）<input name="rest" required type="number" min="0" max="3600" defaultValue={item.restSeconds} inputMode="numeric" /></label>
+      <CardioFields mode={mode} values={values} initial={profile} onChange={update} />
+      <LoadFields set={values} mode={mode} onChange={update} />
+    </div>
+    <button className="primary-button" type="submit">套用本段設定</button>
+    <button type="button" onClick={onReplace}>替換動作</button>
+  </form>;
 }

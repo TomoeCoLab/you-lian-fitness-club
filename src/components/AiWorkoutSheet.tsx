@@ -2,7 +2,8 @@ import { useRef, useState, useLayoutEffect } from 'react';
 import type { CustomExercise, WorkoutDraft, WorkoutItem, SaveTemplate } from '../types';
 import { TrainingSheet } from './TrainingSheet';
 import { aiPrompt, parseAiWorkout } from '../lib/aiWorkout';
-import { metricsLabel, displayMetrics, planDescription } from '../lib/cardio';
+import { describeSet } from '../lib/recordDisplay';
+import { planDescription } from '../lib/cardio';
 import { phaseLabels, templateItems } from '../lib/workoutPlan';
 
 export function AiWorkoutSheet({ scope, workout, customs, onCreate, onImport, onClose, onSave }: {
@@ -80,7 +81,7 @@ export function AiWorkoutSheet({ scope, workout, customs, onCreate, onImport, on
       {preview ? <section aria-label="匯入課表預覽"><h3>{preview.name}</h3><p>{planDescription(templateItems({ ...workout, items: preview.items }))}</p>
         <p>新增 {preview.items.length} 項，接在現有 {workout.items.length} 項之後。保留已完成組數，重複動作也會加入。</p>
         {overflow && <p className="sheet-warning" role="alert">加入後超過 20 項，可先另存自訂課表。</p>}
-        {preview.items.some(item => item.customDefinition) && <p>{scope === "guest" ? "新動作將存於這個瀏覽器。" : "新動作將加入伺服器共用動作池。"}</p>}<ol className="ai-preview">{preview.items.map((item, index) => <li key={index}><strong>{item.exerciseName}</strong><p>{phaseLabels[item.phase ?? 'main']} · 休息 {item.restSeconds} 秒{item.custom ? ' · 自訂動作' : ''}</p>{item.note ? <p>{item.note}</p> : null}<ul>{item.entries.map((entry, i)=><li key={entry.id}>第 {i+1} 組：{item.tracking === 'time' ? `${entry.durationSeconds} 秒` : `${entry.reps} 次`}{entry.durationSeconds && metricsLabel(displayMetrics(entry, item.note)) ? ' · ' + metricsLabel(displayMetrics(entry, item.note)) : ''}{entry.weight != null ? ` · ${entry.weight} kg` : ''}</li>)}</ul></li>)}</ol></section> : null}
+        {preview.items.some(item => item.customDefinition) && <p>{scope === "guest" ? "新動作將存於這個瀏覽器。" : "新動作將加入伺服器共用動作池。"}</p>}<ol className="ai-preview">{preview.items.map((item, index) => <li key={index}><strong>{item.exerciseName}</strong><p>{phaseLabels[item.phase ?? 'main']} · 休息 {item.restSeconds} 秒{item.custom ? ' · 自訂動作' : ''}</p>{item.note ? <p>{item.note}</p> : null}<ul>{item.entries.map((entry, i)=><li key={entry.id}>第 {i+1} 組：{describeSet(entry, item.exerciseId, item.note, item.exerciseName)}</li>)}</ul></li>)}</ol></section> : null}
       </div>
     </div>
     <footer className="training-sheet__footer">

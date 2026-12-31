@@ -1,4 +1,4 @@
-import { readEquipment } from "../src/lib/equipment";
+import { maxLoad, readEquipment } from "../src/lib/equipment";
 import type { WorkoutTemplateItem, WorkoutTemplateRecord } from "./types";
 
 type TemplateRow = {
@@ -43,8 +43,8 @@ function parseTemplateItem(value: unknown): WorkoutTemplateItem | null {
     for (const raw of item.entries) {
       if (!raw || typeof raw !== "object") return null;
       const set = raw as Record<string, unknown>;
-      const weight = nullableNumber(set.weight, 0, 1000), reps = nullableNumber(set.reps, 1, 1000), durationSeconds = nullableNumber(set.durationSeconds, 1, 86400);
-      if (weight === undefined || reps === undefined || durationSeconds === undefined ||
+      const weight = nullableNumber(set.weight, 0, maxLoad(set.unit)), reps = nullableNumber(set.reps, 1, 1000), durationSeconds = nullableNumber(set.durationSeconds, 1, 86400);
+      if (weight === undefined || reps === undefined || durationSeconds === undefined || (reps !== null && durationSeconds !== null) ||
         (tracking === "reps" && (reps === null || !Number.isInteger(reps))) || (tracking === "time" && (durationSeconds === null || !Number.isInteger(durationSeconds)))) return null;
       const metrics = readEquipment(set, tracking === "time");
       if (!metrics) return null;

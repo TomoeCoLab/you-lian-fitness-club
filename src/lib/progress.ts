@@ -1,6 +1,7 @@
-import type { Checkin, GuideExercise } from "../types";
+import type { Checkin, EquipmentSettings, GuideExercise, SetDose } from "../types";
 import { canonicalExerciseId } from "./exerciseGuidance";
-import { loadLabel, recordingFor } from "./equipment";
+import { describeSet } from "./recordDisplay";
+import { comparableLoad, comparisonGroup, isAssisted, recordingFor, sameSetup } from "./equipment";
 
 export function exerciseHistory(exercise: GuideExercise, checkins: Checkin[]) {
   return [...checkins].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
@@ -15,29 +16,33 @@ export function latestExerciseSetEntries(
   exerciseName: string,
   phase: "warmup" | "main" | "cooldown" = "main",
   checkins: Checkin[],
-): Array<Pick<import("../types").ExerciseSetEntry, "weight" | "reps" | "durationSeconds">> | null {
+  profile?: EquipmentSettings,
+): SetDose[] | null {
   const canonicalId = canonicalExerciseId(exerciseId);
   const legacyNameMatch = canonicalId === "dumbbell-overhead-triceps-extension" && exerciseName === "啞鈴過頭三頭肌伸展";
   const latestFirst = [...checkins].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
   for (const checkin of latestFirst) {
-    const logged = checkin.exercises.find((entry) => {
+    const matches = checkin.exercises.filter((entry) => {
       if ((entry.phase ?? "main") !== phase) return false;
       if (entry.exerciseId) return canonicalExerciseId(entry.exerciseId) === canonicalId;
       return entry.name === exerciseName || legacyNameMatch && entry.name === "啞鈴三頭伸展";
     });
-    if (!logged) continue;
-    if (logged.entries !== undefined) {
-      const completed = logged.entries.filter((entry) => entry.completed);
-      if (completed.length > 0) return completed.map(({ weight, reps, durationSeconds }) => ({ weight, reps, durationSeconds }));
-      continue;
+    for (const logged of matches) {
+      if (logged.entries !== undefined) {
+        const completed = logged.entries.filter((entry) => entry.completed && (!profile || sameSetup(entry, profile, exerciseId, exerciseName)));
+        if (completed.length > 0) return completed.map(({ id: _id, completed: _done, plannedSeconds, actualSeconds: _actual, ...set }) => ({ ...set, durationSeconds: plannedSeconds ?? set.durationSeconds }));
+        continue;
+      }
+      if (profile?.machineId || profile?.basis) continue;
+      return Array.from({ length: Math.min(logged.sets, 100) }, () => ({ weight: logged.weight, reps: logged.reps, durationSeconds: null }));
     }
-    return Array.from({ length: Math.min(logged.sets, 100) }, () => ({ weight: logged.weight, reps: logged.reps, durationSeconds: null }));
   }
   return null;
 }
 
-export function progressSuggestion(exercise: GuideExercise, checkins: Checkin[]): { title: string; detail: string; meta: string } {
-  const latest = exerciseHistory(exercise, checkins).find(session => session.sets.length > 0);
+export function progressSuggestion(exercise: GuideExercise, checkins: Checkin[], profile?: EquipmentSettings): { title: string; detail: string; meta: string } {
+  const latest = exerciseHistory(exercise, checkins).map(session => ({ ...session, sets: session.sets.filter(s =>
+    !profile || sameSetup(s, profile, exercise.id, exercise.name)) })).find(session => session.sets.length > 0);
   if (!latest) return { title: "先從舒服、可控制的份量開始", detail: exercise.recommendation.load, meta: "課表份量優先；單獨練習參考不是必須達成的目標。" };
   if (exercise.tracking === "time") {
     const seconds = Math.max(0, ...latest.sets.map(set => set.durationSeconds ?? 0));
@@ -45,13 +50,14 @@ export function progressSuggestion(exercise: GuideExercise, checkins: Checkin[])
   }
   // Weight and repetitions must come from the same completed set.
   const mode = recordingFor(latest.sets[0], exercise.id);
-  const comparable = latest.sets.filter(s => recordingFor(s, exercise.id) === mode && s.weight != null);
-  const best = comparable.sort((a, b) => (mode === "assisted" ? -1 : 1) * (b.weight! - a.weight!) ||
+  const key = comparisonGroup(latest.sets[0], exercise.id);
+  const comparable = latest.sets.filter(s => comparisonGroup(s, exercise.id) === key && comparableLoad(s, mode) != null);
+  const best = comparable.sort((a, b) => (isAssisted(mode) ? -1 : 1) * (comparableLoad(b, mode)! - comparableLoad(a, mode)!) ||
     (b.reps ?? 0) - (a.reps ?? 0))[0] ?? latest.sets[0];
-  return { title: "先穩定完成，不自動加重", detail: mode === "assisted"
-    ? "這裡記錄的是輔助重量：輔助越大通常越容易，不以公斤增加代表進步。"
+  return { title: "先穩定完成，不自動加重", detail: isAssisted(mode)
+    ? "在相同機台和次數下，輔助越大通常越省力，請依姿勢穩定度調整。"
     : "確認所有組都能控制、沒有不適並保留餘力，再依器材最小增量調整；單次最佳組不代表已適合加重。",
-    meta: `最近 ${latest.date} · 實際一組：${loadLabel(best, exercise.id)} × ${best.reps ?? "—"} 次` };
+    meta: `最近 ${latest.date} · 實際一組：${describeSet(best, exercise.id)}` };
 }
 
 export function progressOverview(checkins: Checkin[]) {

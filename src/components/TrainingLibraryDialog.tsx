@@ -6,7 +6,7 @@ import { ProgressPanel } from "./ProgressPanel";
 import { TemplateEditor } from "./TemplateEditor";
 import { useDialogBack } from "../lib/useDialogBack";
 import { loadProgramPreferences, storeProgramPreferences } from "../lib/programPreferences";
-import { durationLabel, planDescription, displayMetrics, metricsLabel } from "../lib/cardio";
+import { durationLabel, planDescription } from "../lib/cardio";
 import { describeSet } from "../lib/recordDisplay";
 import { matchTemplateItems } from "../lib/workoutPlan";
 import type { Checkin, WorkoutDraft, WorkoutTemplate, SaveTemplate, CustomExercise } from "../types";
@@ -141,7 +141,7 @@ export function TrainingLibraryDialog({ storageScope, templates, history, overvi
               <div><span>{template.builtIn ? template.category ?? "YOU LIAN 建議" : "自訂課表"}</span><h3>{template.name}</h3><p>{template.description ?? planDescription(template.items)}</p>{template.durationLabel ? <p className="template-duration">{template.durationLabel}</p> : null}</div>
               {previewId === template.id ? <>
                 {template.equipmentNote ? <p className="template-equipment">準備：{template.equipmentNote}</p> : null}
-                <ol className="template-preview-list">{template.items.map((item, index) => <li key={`${item.exerciseId}-${index}`}><div><strong>{index + 1}. {item.exerciseName}</strong>{item.note ? <p>{item.note}</p> : null}</div><span>{item.entries ? item.entries.map((set, i) => <span className="template-dose" key={i}>{item.entries!.length > 1 && `${i + 1}. `}{item.tracking === "time" ? [durationLabel(set.durationSeconds ?? 0), metricsLabel(displayMetrics(set, item.note)), set.weight != null && set.weight + " kg"].filter(Boolean).join(" · ") : describeSet(set, item.exerciseId, item.note, item.exerciseName)}</span>) : `${item.sets} 組 × ${item.tracking === "time" ? `${item.durationSeconds ?? 30} 秒` : `${item.reps ?? 10} 次`}`}<small className="template-rest">休息 {item.restSeconds} 秒{item.restSeconds ? " · 可延長" : " · 直接換段"}</small></span></li>)}</ol>
+                <ol className="template-preview-list">{template.items.map((item, index) => <li key={`${item.exerciseId}-${index}`}><div><strong>{index + 1}. {item.exerciseName}</strong>{item.note ? <p>{item.note}</p> : null}</div><span>{item.entries ? item.entries.map((set, i) => <span className="template-dose" key={i}>{item.entries!.length > 1 && `${i + 1}. `}{describeSet(set, item.exerciseId, item.note, item.exerciseName)}</span>) : `${item.sets} 組 × ${item.tracking === "time" ? `${item.durationSeconds ?? 30} 秒` : `${item.reps ?? 10} 次`}`}<small className="template-rest">休息 {item.restSeconds} 秒{item.restSeconds ? " · 可延長" : " · 直接換段"}</small></span></li>)}</ol>
                 {template.guidance ? <ul className="template-guidance">{template.guidance.map(note => <li key={note}>{note}</li>)}</ul> : null}
                 <p className="template-library-note">{template.builtIn ? "熱身排在主訓練前，收尾排在最後。" : "依自訂順序加入。"}已加入的項目維持原設定與完成狀態。</p>
                 {template.companionIds ? <div className="template-companions"><span>可搭配</span>{template.companionIds.map(id => {
@@ -177,7 +177,7 @@ export function TrainingLibraryDialog({ storageScope, templates, history, overvi
             </article>)}
           </div>
         </div> : <div className="training-library__body">
-          <ProgressPanel overview={overview} history={history} loading={loading} error={failed} />
+          <ProgressPanel scope={storageScope} overview={overview} history={history} loading={loading} error={failed} />
         </div>}
         {editing && <TemplateEditor {...editing} customs={customs} onSave={onSave} onClose={() => setEditing(null)} onSaved={saved => {
           setEditing(null); setConfirmDelete(""); show(saved);

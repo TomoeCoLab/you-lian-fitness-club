@@ -1,3 +1,5 @@
+import { currentGear, preferredDose } from "./gearPreferences";
+import { legacyWeight, readEquipment, maxLoad } from "./equipment";
 import { templateDoses } from "./cardio";
 import type { Checkin, SetDose, WorkoutDraft, WorkoutItem, WorkoutTemplate, WorkoutTemplateItem } from "../types";
 import { canonicalExerciseId } from "./exerciseGuidance";
@@ -14,7 +16,8 @@ export function unfinishedMovement(items: WorkoutItem[], active?: string) {
 export function canCompleteSet(tracking: WorkoutItem["tracking"], entry: SetDose) {
   const value = tracking === "time" ? entry.durationSeconds : entry.reps;
   return value != null && Number.isInteger(value) && value >= 1 && value <= (tracking === "time" ? 86400 : 1000) &&
-    (entry.weight == null || (Number.isFinite(entry.weight) && entry.weight >= 0 && entry.weight <= 1000));
+    (entry.weight == null || (Number.isFinite(entry.weight) && entry.weight >= 0 && entry.weight <= maxLoad(entry.unit))) &&
+    !!readEquipment(entry, tracking === "time");
 }
 
 // Each existing movement can cover only one interval in the saved plan.
@@ -30,7 +33,7 @@ export function matchTemplateItems(workout: WorkoutDraft, template: WorkoutTempl
       (!item.entries || (candidate.entries.length === item.entries.length && item.entries.every((set, i) => {
         const actual = candidate.entries[i];
         return set.durationSeconds === actual.durationSeconds && set.reps === actual.reps &&
-          set.weight === actual.weight && set.speedKmh === actual.speedKmh && set.inclinePercent === actual.inclinePercent;
+          set.weight === actual.weight && JSON.stringify(readEquipment(set, item.tracking === "time")) === JSON.stringify(readEquipment(actual, item.tracking === "time"));
       }))));
     if (existing) available.delete(existing);
     // A different timed plan can use this same machine for another phase of
@@ -55,21 +58,21 @@ export function matchTemplateItems(workout: WorkoutDraft, template: WorkoutTempl
   return matches;
 }
 
-export function addTemplate(workout: WorkoutDraft, template: WorkoutTemplate, history: Checkin[] = []): WorkoutItem[] {
+export function addTemplate(workout: WorkoutDraft, template: WorkoutTemplate, history: Checkin[] = [], scope?: string): WorkoutItem[] {
   const result = [...workout.items];
   const matches = matchTemplateItems(workout, template);
   for (const [index, { item, phase, existing }] of matches.entries()) {
     if (existing) continue;
     const templateEntries = templateDoses(item);
-    const previousEntries = item.entries ? null : latestExerciseSetEntries(item.exerciseId, item.exerciseName, phase, history);
+    const previousEntries = item.entries ? null : latestExerciseSetEntries(item.exerciseId, item.exerciseName, phase, history, scope ? currentGear(scope, item.exerciseId) : undefined);
     const entries = previousEntries?.map((entry, index) => ({
-      weight: entry.weight,
+      ...entry,
       reps: item.tracking === "reps" ? entry.reps ?? templateEntries[index]?.reps ?? item.reps : null,
       durationSeconds: item.tracking === "time" ? entry.durationSeconds ?? templateEntries[index]?.durationSeconds ?? item.durationSeconds : null,
     })) ?? templateEntries;
     const next: WorkoutItem = { instanceId: crypto.randomUUID(), exerciseId: item.exerciseId, exerciseName: item.exerciseName,
       bodyPart: item.bodyPart, tracking: item.tracking, restSeconds: item.restSeconds, phase, note: item.note, templateName: template.name, templateId: template.id,
-      entries: entries.map(entry => ({ ...entry, id: crypto.randomUUID(), completed: false })) };
+      entries: entries.map(entry => ({ ...(!item.entries && scope ? preferredDose(scope, item, entry) : entry), id: crypto.randomUUID(), completed: false })) };
     const rank = { warmup: 0, main: 1, cooldown: 2 };
     const keepOrder = !template.builtIn && !!item.entries;
     const nextExisting = matches.slice(index + 1).find(match => (keepOrder || match.phase === phase) && match.existing)?.existing;
@@ -82,7 +85,7 @@ export function addTemplate(workout: WorkoutDraft, template: WorkoutTemplate, hi
 export function templateItems(workout: WorkoutDraft): WorkoutTemplateItem[] {
   return workout.items.map(item => ({ exerciseId: item.exerciseId, exerciseName: item.exerciseName, bodyPart: item.bodyPart,
     tracking: item.tracking, restSeconds: item.restSeconds, phase: item.phase, note: item.note, sets: item.entries.length,
-    weight: item.entries[0]?.weight ?? null, reps: item.tracking === "reps" ? item.entries[0]?.reps ?? 10 : null,
+    weight: item.entries.length ? legacyWeight(item.entries[0]) : null, reps: item.tracking === "reps" ? item.entries[0]?.reps ?? 10 : null,
     durationSeconds: item.tracking === "time" ? item.entries[0]?.durationSeconds ?? 30 : null,
     entries: item.entries.map(({ id: _id, completed: _completed, actualSeconds: _actual, plannedSeconds: _planned, ...dose }) => dose) }));
 }

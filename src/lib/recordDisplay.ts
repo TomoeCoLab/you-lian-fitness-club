@@ -1,15 +1,17 @@
-import { loadLabel } from "./equipment";
-export { equipmentFor } from "./equipment";
+import { legacyWeight, loadLabel, repetitions } from "./equipment";
 import type { Exercise, SetDose, WorkoutItem } from "../types";
-
 import { displayMetrics, durationLabel, metricsLabel, singlePlanName } from "./cardio";
-
 
 export function describeSet(entry: SetDose & { actualSeconds?: number; plannedSeconds?: number }, exerciseId?: string, note?: string, name?: string): string {
   if (entry.durationSeconds != null) {
     return [durationLabel(entry.actualSeconds ?? entry.durationSeconds),
       (entry.actualSeconds || entry.plannedSeconds) && "原訂 " + durationLabel(entry.plannedSeconds ?? entry.durationSeconds),
-      metricsLabel(displayMetrics(entry, note)), entry.weight != null && `${entry.weight} kg`].filter(Boolean).join(" · ");
+      metricsLabel(displayMetrics(entry, note), entry.actualSeconds ?? entry.durationSeconds), entry.weight != null && `${entry.weight} ${entry.unit ?? "kg"}`].filter(Boolean).join(" · ");
+  }
+  if (entry.basis === "split") {
+    const left = loadLabel({ ...entry, basis: "left" }, exerciseId, name);
+    const right = loadLabel({ ...entry, basis: "right", weight: entry.rightWeight ?? null }, exerciseId, name);
+    return left + " × " + (entry.reps ?? "—") + " 次 · " + right + " × " + (entry.rightReps ?? "—") + " 次";
   }
   return `${loadLabel(entry, exerciseId, name)} × ${entry.reps ?? "—"} 次`;
 }
@@ -19,7 +21,7 @@ export function describeExercise(exercise: Exercise) {
   if (!sets) return `${exercise.sets} 組 · ${loadLabel(exercise, exercise.exerciseId, exercise.name)} × ${exercise.reps} 次`;
   if (!sets.length) return "尚未完成";
   const seconds = sets.reduce((sum, set) => sum + (set.durationSeconds ?? 0), 0);
-  const reps = sets.reduce((sum, set) => sum + (set.reps ?? 0), 0);
+  const reps = sets.reduce((sum, set) => sum + repetitions(set), 0);
   if (!seconds && sets.every(set => describeSet(set, exercise.exerciseId, exercise.note, exercise.name) === describeSet(sets[0], exercise.exerciseId, exercise.note, exercise.name))) {
     return `${sets.length} 組 · ${describeSet(sets[0], exercise.exerciseId, exercise.note, exercise.name)}`;
   }
@@ -42,7 +44,7 @@ export function completedExercises(items: WorkoutItem[]): Exercise[] {
       exerciseId: item.exerciseId,
       sets: entries.length,
       // The legacy scalar fields remain for old clients. All displays use the actual sets.
-      weight: last.weight,
+      weight: legacyWeight(last),
       reps: last.reps ?? 1,
       entries,
     }];

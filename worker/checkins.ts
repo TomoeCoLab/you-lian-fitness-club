@@ -1,6 +1,6 @@
 import { fourWeeks, startOfReport } from "../src/lib/fourWeeks";
 import { todayKey } from "../src/lib/date";
-import { readEquipment } from "../src/lib/equipment";
+import { maxLoad, readEquipment } from "../src/lib/equipment";
 import type { CheckinInput, CheckinMode, CheckinRecord, Exercise, ExerciseSetEntry, ReactionKind, ReactionSummary, SessionUser } from "./types";
 
 type CheckinRow = {
@@ -64,11 +64,11 @@ function parseExerciseEntry(value: unknown): ExerciseSetEntry | null {
   if (!value || typeof value !== "object") return null;
   const item = value as Record<string, unknown>;
   const id = nullableText(item.id, 80);
-  const weight = nullableNumber(item.weight, 0, 1000);
+  const weight = nullableNumber(item.weight, 0, maxLoad(item.unit));
   const reps = nullableInteger(item.reps, 1, 1000);
   const durationSeconds = nullableInteger(item.durationSeconds, 1, 86400);
   if (!id || weight === undefined || reps === undefined || durationSeconds === undefined || typeof item.completed !== "boolean") return null;
-  if (reps === null && durationSeconds === null) return null;
+  if ((reps === null) === (durationSeconds === null)) return null;
   const metrics = readEquipment(item, durationSeconds != null);
   if (!metrics) return null;
   const planned = item.plannedSeconds;

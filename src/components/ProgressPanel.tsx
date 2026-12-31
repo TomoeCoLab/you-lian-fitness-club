@@ -2,6 +2,8 @@ import { useMemo, useState } from "react";
 import { ChartNoAxesColumn } from "lucide-react";
 import { fourWeeks } from "../lib/fourWeeks";
 import { progressOverview } from "../lib/progress";
+import { gearBook, profileFor } from "../lib/gearPreferences";
+import { basisNames, isLevel, recordingNames, round } from "../lib/equipment";
 import { durationLabel } from "../lib/cardio";
 import type { Checkin, ProgressOverview } from "../types";
 
@@ -11,7 +13,8 @@ const metrics = {
 type Metric = keyof typeof metrics;
 const shortDate = (date: string) => date.slice(5).replace("-", "/");
 
-export function ProgressPanel({ history, overview, loading, error }: {
+export function ProgressPanel({ history, overview, loading, error, scope }: {
+  scope: string;
   history: Checkin[]; overview: ProgressOverview | null; loading: boolean; error: boolean;
 }) {
   const [metric, setMetric] = useState<Metric>("days");
@@ -20,7 +23,7 @@ export function ProgressPanel({ history, overview, loading, error }: {
   const { weeks, movements } = useMemo(() => overview?.recent ?? fourWeeks(history), [overview, history]);
   const max = metric === "days" ? 7 : Math.max(1, ...weeks.map(week => week[metric]));
   const movement = movements.find(m => m.id === movementId) ?? movements[0];
-  const peak = movement?.weeks.some(week => week.peak);
+  const peak = movement?.weeks.some(week => week.peak || week.rightPeak || week.levelPeak);
   const total = weeks.reduce((sum, week) => sum + week[metric], 0);
   if (error) return <p role="alert">個人紀錄未載入，請重試後再查看進度。</p>;
   if (loading && !history.length && !overview) return <p role="status">正在整理你的訓練紀錄…</p>;
@@ -40,21 +43,26 @@ export function ProgressPanel({ history, overview, loading, error }: {
     </section>
     {movement ? <section className="report-movement">
       <label>動作趨勢<select value={movement.id} onChange={event => setMovementId(event.target.value)}>
-        {movements.map(m => <option key={m.id} value={m.id}>{m.name} · {m.timed ? "計時" : "計次"}</option>)}
+        {movements.map(m => <option key={m.id} value={m.id}>{[m.name, recordingNames[m.mode], m.basis && basisNames[m.basis],
+          m.machineId && profileFor(gearBook(scope, m.exerciseId ?? m.name), m.machineId).name].filter(Boolean).join(" · ")}</option>)}
       </select></label>
       <table><thead><tr><th>日期</th><th>組數</th><th>{movement.timed ? "合計時間" : "總次數"}</th>
-        {peak && <th>{movement.assisted ? "最少輔助" : "最高負重"}</th>}</tr></thead>
+        {peak && <th>{movement.assisted ? "最少輔助" : isLevel(movement.mode) ? "最高等級" : "最高負重"}</th>}</tr></thead>
         <tbody>{weeks.map((week, i) => {
           const point = movement.weeks[i];
           return <tr key={week.start}><th>{shortDate(week.start)} 起</th><td>{point.sets}</td>
             <td>{point.sets ? movement.timed ? durationLabel(point.seconds) : point.reps + " 次" : "—"}</td>
-            {peak && <td>{point.peak ? `${movement.assisted && point.peak.kg ? "−" : ""}${point.peak.kg} kg × ${point.peak.reps}` : "—"}</td>}
+            {peak && <td>{point.levelPeak ? point.levelPeak.level + " 級 × " + point.levelPeak.reps :
+              point.peak || point.rightPeak ? <>
+                {point.peak && <span>{movement.basis === "split" && "左 "}{movement.assisted && point.peak.kg > 0 && "−"}{round(point.peak.kg, 3)} kg × {point.peak.reps}</span>}
+                {point.rightPeak && <span> 右 {point.rightPeak.kg} kg × {point.rightPeak.reps}</span>}
+              </> : "—"}</td>}
           </tr>;
         })}</tbody>
       </table>
       <p className="report-hint">{movement.timed ? "合計時間只計入已完成的動作秒數，不含休息。" :
         movement.assisted ? "輔助越大通常越省力，表中顯示當週最少輔助的一組。" :
-        "只計已完成組數。負重取自同一組實際紀錄，未填重量不納入公斤比較。"}</p>
+        "只比較相同機台與記法的完成組。磅換算為公斤，等級分開比較，左右分開時各側分別取最高值。"}</p>
     </section> : <div className="progress-empty"><ChartNoAxesColumn size={26} />近四週還沒有逐組紀錄。完成動作並打卡後，就能查看動作趨勢。</div>}
     <h3>全部紀錄</h3>
     <div className="progress-stat-grid">
