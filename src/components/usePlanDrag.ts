@@ -19,12 +19,12 @@ export function usePlanDrag(onMove: (from: number, to: number) => void) {
     state.current = current;
     const tick = () => {
       if (state.current !== current || !current.active) return;
-      const dialog = element.closest("dialog")!;
-      const rect = dialog.getBoundingClientRect();
-      const top = rect.top + 100, bottom = rect.bottom - 110;
-      if (current.y < top) dialog.scrollTop -= Math.min(14, (top - current.y) / 3);
-      if (current.y > bottom) dialog.scrollTop += Math.min(14, (current.y - bottom) / 3);
-      const rows = [...dialog.querySelectorAll<HTMLElement>(".plan-exercise")];
+      const list = element.closest<HTMLElement>(".training-sheet__body")!;
+      const rect = list.getBoundingClientRect();
+      const top = rect.top + 54, bottom = rect.bottom - 54;
+      if (current.y < top) list.scrollTop -= Math.min(14, (top - current.y) / 3);
+      if (current.y > bottom) list.scrollTop += Math.min(14, (current.y - bottom) / 3);
+      const rows = [...list.querySelectorAll<HTMLElement>(".plan-exercise")];
       let distance = Infinity, target = from;
       rows.forEach((row, index) => { const bounds = row.getBoundingClientRect(); const next = Math.abs(current.y - (bounds.top + bounds.height / 2)); if (next < distance) { distance = next; target = index; } });
       if (target !== current.to) { current.to = target; setDrag({ from, to: target }); }

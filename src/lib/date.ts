@@ -5,6 +5,19 @@ const taipeiDateFormatter = new Intl.DateTimeFormat("en-CA", {
   day: "2-digit",
 });
 
+const checkinTime = new Intl.DateTimeFormat("zh-TW", {
+  timeZone: "Asia/Taipei",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/** D1 CURRENT_TIMESTAMP is UTC without a suffix. Guest records already carry an ISO time zone. */
+export function formatCheckinTime(value: string): string {
+  const timestamp = new Date(value.includes("T") ? value : value.replace(" ", "T") + "Z");
+  return Number.isNaN(timestamp.getTime()) ? "已完成" : checkinTime.format(timestamp);
+}
+
 export function todayKey(): string {
   return taipeiDateFormatter.format(new Date());
 }

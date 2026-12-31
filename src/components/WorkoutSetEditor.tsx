@@ -28,7 +28,6 @@ export function WorkoutSetEditor({ item, scope, disabled, onApply, onChange, onC
   const heading = isAssisted(mode) ? "輔助" : mode === "added" || mode === "bodyweight" ? "加重" : mode === "level" ? "阻力" :
     current.basis === "perHand" ? "每手" : current.basis === "eachSide" ? "每側" : current.basis === "split" ? "左側" : "重量";
   return <section className={weightVisible ? "set-editor" : "set-editor set-editor--timed"} aria-label="全部組數紀錄">
-    <GearControl item={item} scope={scope} disabled={disabled} onApply={onApply} />
     {timed && mode !== "loadedTime" && <button className="text-action" onClick={() => setShowWeight(v => !v)}>{showWeight ? "收起負重欄" : "需要記錄負重？"}</button>}
     {isAssisted(mode) && <p>{isLevel(mode) ? "依機台標示填輔助等級。" : "填正數，紀錄會顯示為輔助減重。"}同一機台的輔助越大，通常越省力。</p>}
     {mode === "bodyweight" && <p>留空代表自重。填入額外負重就會記為加重。</p>}
@@ -50,7 +49,7 @@ export function WorkoutSetEditor({ item, scope, disabled, onApply, onChange, onC
         else if (type === "bodyweight" && n != null && n > 0) change({ weight: n, recording: "added" });
         else change({ weight: n });
       };
-      return <div className={"set-editor__row" + (entry.completed ? " is-complete" : "")} key={entry.id}>
+      return <div className={"set-editor__row" + (entry.completed ? " is-complete" : "")} key={entry.id} data-current={entry === current && !entry.completed}>
         <strong>{index + 1}{mixed && <span className="row-unit">{level ? "級" : type === "bodyweight" ? "自重" : entry.unit ?? "kg"}</span>}</strong>
         {weightVisible && <input aria-label={label + (level ? "等級" : split ? "左側重量" : "重量")} type="number" min="0"
           max={level ? 1000 : maxLoad(entry.unit)} step="any" inputMode="decimal" placeholder={level ? "選填" : placeholder}
@@ -73,9 +72,10 @@ export function WorkoutSetEditor({ item, scope, disabled, onApply, onChange, onC
           <button className="set-editor__delete" disabled={disabled} title="刪除此組" aria-label={"刪除" + label} onClick={() => onRemove(entry.id)}><Trash2 size={17} /></button></div>
       </div>;
     })}
+    <GearControl item={item} scope={scope} disabled={disabled} onApply={onApply} />
     {item.entries.some(entry => ["assisted", "added", "bodyweight"].includes(recordingFor(entry, item.exerciseId, item.exerciseName))) &&
       <BodyMassPanel scope={scope} item={item} />}
     {volume && <div className="volume-strip">{volume}</div>}
-    <p>打卡前可修正每組，點 ✓ 可取消完成。</p>
+    <p>打卡前都能修改，點已完成的組別可取消完成。</p>
   </section>;
 }

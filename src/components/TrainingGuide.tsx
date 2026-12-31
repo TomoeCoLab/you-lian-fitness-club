@@ -2,6 +2,7 @@ import {
   ArrowLeft,
   BookOpen,
   SlidersHorizontal,
+  ChevronDown,
   Check,
   ChevronRight,
   CircleAlert,
@@ -10,7 +11,7 @@ import {
   Play,
   Plus,
   Search,
-  Star,
+  X,
   ListChecks,
   ArrowRightLeft,
   PlayCircle,
@@ -24,7 +25,10 @@ import { addTemplate, canCompleteSet, itemKey, phaseLabels, templateItems, unfin
 import { recordingNames, recordingOptions } from "../lib/equipment";
 import { currentGear, preferredDose, rememberGear } from "../lib/gearPreferences";
 import type { Recording, BodyPart, Checkin, CustomExercise, Equipment, ExerciseSetEntry, GuideExercise, WorkoutDraft, WorkoutItem, WorkoutTemplate, SaveTemplate } from "../types";
-import { EquipmentIcon } from "./EquipmentIcon";
+import { EquipmentIndex } from "./EquipmentIndex";
+import { ClubMark } from "./Brand";
+import { MovementRow } from "./MovementRow";
+import { ClubPhoto } from "./ClubPhoto";
 import { ExerciseDiagram } from "./ExerciseDiagram";
 import { WorkoutSetEditor } from "./WorkoutSetEditor";
 import { RestTimer } from "./RestTimer";
@@ -38,12 +42,13 @@ import { TrainingLibraryDialog } from "./TrainingLibraryDialog";
 import { TrainingSheet } from "./TrainingSheet";
 import { ExerciseGuideSheet } from "./ExerciseGuideSheet";
 import { WorkoutPlanSheet } from "./WorkoutPlanSheet";
+import { GuideNotes } from "./GuideNotes";
 import { EquipmentGuidance } from "./EquipmentGuidance";
 import { exerciseAliases, videoNeedsReview, videoFrameClass } from "../lib/exerciseGuidance";
 import { loadMovementPreferences, saveMovementPreferences } from "../lib/movementPreferences";
 import { AiWorkoutSheet } from './AiWorkoutSheet';
 
-export type GuidePosition = { list: number; detail: number; collection: "all" | "favorites" | "recent" };
+export type GuidePosition = { list: number; detail: number; collection: "all" | "favorites" | "recent" | "custom" };
 
 type TrainingGuideProps = {
   position: React.RefObject<GuidePosition>;
@@ -240,12 +245,12 @@ export function TrainingGuide({ position, storageScope, workout, templates, hist
   const needle = normalizeQuery(query);
   const candidates = useMemo(() => exercises.filter(e =>
     !exerciseAliases[e.id] && (bodyPart === "全部" || e.bodyParts.includes(bodyPart))
-    && (movementCollection === "all" || movementPreferences[movementCollection].includes(e.id))
+    && (movementCollection === "all" || movementCollection !== "custom" && movementPreferences[movementCollection].includes(e.id))
     && (!needle || normalizeQuery(`${e.name} ${e.equipment} ${e.bodyParts.join(" ")} ${e.id}`).includes(needle))
   ), [bodyPart, needle, movementCollection, movementPreferences]);
   const customCandidates = customExercises.filter(item => !exercises.some(e => e.id === item.id)
     && (bodyPart === "全部" || bodyPart === item.bodyPart)
-    && (movementCollection === "all" || movementPreferences[movementCollection].includes(item.id))
+    && (movementCollection === "all" || movementCollection === "custom" || movementPreferences[movementCollection].includes(item.id))
     && (!needle || normalizeQuery(`${item.name} ${item.bodyPart} 自訂動作`).includes(needle)));
   const filteredCustom = equipment === "全部" ? customCandidates : [];
   const matchesEquipment = (e: GuideExercise, option: "全部" | Equipment) => option === "全部" || e.equipment === option || option === "徒手" && e.equipment === "瑜珈墊";
@@ -253,12 +258,19 @@ export function TrainingGuide({ position, storageScope, workout, templates, hist
   const totalResults = filtered.length + filteredCustom.length;
   const contextualEquipmentCounts = useMemo(() => new Map(equipmentOptions.map(option =>
     [option, candidates.filter(e => matchesEquipment(e, option)).length + (option === "全部" ? customCandidates.length : 0)])), [candidates, customCandidates.length]);
+  const resultRows: (GuideExercise | CustomExercise)[] = [...filtered, ...filteredCustom];
+  if (movementCollection === "recent") {
+    const order = movementPreferences.recent;
+    resultRows.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  }
   const clearFilters = () => { setQuery(""); setBodyPart("全部"); setEquipment("全部"); setMovementCollection("all"); };
   const emptyMessage = movementCollection === "favorites" && !movementPreferences.favorites.length
     ? "還沒有收藏。點動作旁的星號，就能在這裡找到它。"
     : movementCollection === "recent" && !movementPreferences.recent.length
       ? "還沒有最近查看的動作。開啟動作指引後會顯示在這裡。"
-      : "沒有符合的動作，換個關鍵字或篩選條件看看。";
+      : movementCollection === "custom" && !customExercises.length
+        ? "自訂清單是空的。用「自訂動作」加一個常練的動作。"
+        : "沒有符合的動作，換個關鍵字或篩選條件看看。";
 
   const selected = filtered.find((exercise) => exercise.id === selectedId) ?? filtered[0] ?? null;
   const activeItem = selected ? workout.items.find((item) => item.exerciseId === selected.id) ?? null : null;
@@ -377,6 +389,20 @@ export function TrainingGuide({ position, storageScope, workout, templates, hist
     if (staleWorkout || workout.items.some(item => item.exerciseId === exercise.id)) return;
     if (updateItems([...workout.items, { instanceId: crypto.randomUUID(), exerciseId: exercise.id, exerciseName: exercise.name, bodyPart: exercise.bodyParts[0], tracking: exercise.tracking, restSeconds: exercise.recommendation.restSeconds, entries: makeMovementEntries(storageScope, { id: exercise.id, name: exercise.name, tracking: exercise.tracking, sets: exercise.recommendation.sets, reps: exercise.recommendation.reps, durationSeconds: exercise.recommendation.durationSeconds }, history) }])) setAddedName(exercise.name);
   };
+  const addCustom = (item: CustomExercise) => {
+    if (staleWorkout || workout.items.some(w => w.exerciseId === item.id)) return;
+    const entries = makeMovementEntries(storageScope, {
+      id: item.id, name: item.name, tracking: item.tracking, sets: 1,
+      reps: item.tracking === "reps" ? 10 : null, durationSeconds: item.tracking === "time" ? 30 : null,
+    }, history);
+    if (updateItems([...workout.items, {
+      instanceId: crypto.randomUUID(), exerciseId: item.id, exerciseName: item.name, custom: true,
+      bodyPart: item.bodyPart, tracking: item.tracking, restSeconds: item.restSeconds, entries,
+    }])) {
+      rememberMovement(item.id);
+      setAddedName(item.name);
+    }
+  };
   const openTraining = (id: string) => {
     if (staleWorkout) { onStale(); return; }
     if (!onWorkoutChange({ ...workout, activeItemKey: id, trainingStartedAt: workout.trainingStartedAt || new Date().toISOString() })) return;
@@ -438,7 +464,8 @@ export function TrainingGuide({ position, storageScope, workout, templates, hist
   const overlays = <>
     {basketOpen ? <WorkoutPlanSheet onStale={() => { setBasketOpen(false); onStale(); }} onReplace={setReplacement} onAi={() => setAiOpen(true)} workout={workout} stale={staleWorkout} onSave={saveCurrentTemplate} onClose={() => setBasketOpen(false)} onStart={openTraining} onGuide={setGuideId} onChange={next => { setNotice(""); setAddedName(""); setUndoItems(null); return onWorkoutChange(next); }} onBrowse={() => { setBasketOpen(false); setTrainingMode(false); }} onCheckout={() => { setBasketOpen(false); onCheckout(); }} /> : null}
     {aiOpen ? <AiWorkoutSheet onSave={onSaveTemplate} scope={storageScope} workout={workout} customs={customExercises.map(c => ({ ...c, recording: currentGear(storageScope, c.id).recording }))} onCreate={onCreateCustomExercise} onClose={() => setAiOpen(false)} onImport={items => { if (staleWorkout) throw new Error('請先處理前次未完成的訓練'); if (!updateItems([...workout.items, ...items])) throw new Error('無法儲存，請先檢查瀏覽器空間。'); setBasketOpen(true); }} /> : null}
-    {guideExercise ? <ExerciseGuideSheet key={guideExercise.id} exercise={guideExercise} onClose={() => setGuideId(null)} added={workout.items.some(item => item.exerciseId === guideExercise.id)} onAdd={trainingMode || basketOpen ? undefined : () => addExercise(guideExercise)} /> : null}
+    {guideExercise ? <ExerciseGuideSheet key={guideExercise.id} exercise={guideExercise} onClose={() => setGuideId(null)} added={workout.items.some(item => item.exerciseId === guideExercise.id)} onAdd={trainingMode || basketOpen || staleWorkout ? undefined : () => addExercise(guideExercise)}
+      onPlan={() => { setGuideId(null); setBasketOpen(true); }} /> : null}
     {replaceItem && <ReplaceMovement item={replaceItem} onClose={() => setReplacement(null)} onReplace={(target, weight) => {
       const next = substituteMovement(workout.items, itemKey(replaceItem), target, weight);
       const active = trainingMode && replaceItem === currentItem;
@@ -469,22 +496,29 @@ export function TrainingGuide({ position, storageScope, workout, templates, hist
     return <><main className={`active-workout-page${cardio ? " cardio-page" : ""}${activeTimer ? " with-countdown" : ""}`}>
       <header className="active-workout-header">
         <button className="active-workout-back" onClick={() => setTrainingMode(false)}><ArrowLeft size={19} />動作庫</button>
-        <strong>YOU LIAN</strong>
+        <ClubMark />
         <button className="active-workout-plan" onClick={() => setBasketOpen(true)}><ListChecks size={19} />完整課表</button>
       </header>
       {cardio ? <CardioTraining scope={storageScope} date={workout.workoutDate} items={workout.items} index={currentItemIndex} timer={activeTimer} onTimer={setTimer}
         onCommit={updateItems} onCheckout={onCheckout} onReplace={() => setReplacement(itemKey(currentItem))} /> : <>
-        <section className="active-workout-main">
+        <section className="active-workout-main" key={itemKey(currentItem)}>
+          <div className="workout-brief">
           <div className="active-workout-title">
             <div><span>{phaseLabels[currentItem.phase ?? "main"]}{currentItem.templateName && " · " + currentItem.templateName}</span>
               <h1>{currentItem.exerciseName}</h1></div>
             <strong>動作 {currentItemIndex + 1} / {workout.items.length}</strong>
+          </div>
+          <div className="set-target">
+            <strong>{nextSet >= 0 ? `第 ${nextSet + 1} / ${currentItem.entries.length} 組` : "這個動作已完成"}</strong>
+            {nextSet >= 0 && <span>{describeSet(currentEntry, currentItem.exerciseId, currentItem.note, currentItem.exerciseName)}</span>}
           </div>
           <div className="active-context-actions">
             {official && <button onClick={() => setGuideId(currentItem.exerciseId)}><BookOpen size={17} />查看指引</button>}
             {nextSet >= 0 && <button onClick={() => setReplacement(itemKey(currentItem))}><ArrowRightLeft size={17} />替換動作</button>}
           </div>
           {currentItem.note && <p className="training-context-note">{currentItem.note}</p>}
+          </div>
+          <div className="workout-log">
           <WorkoutSetEditor scope={storageScope} onApply={entries => updateItems(workout.items.map(m => m === currentItem ? { ...m, entries } : m))} key={itemKey(currentItem)} item={currentItem} disabled={false} onChange={updateTrainingEntry} onComplete={completeTrainingEntry}
             onRemove={removeTrainingEntry} onTimer={entry => setTimer(startTimer(entry, "work", entry.durationSeconds!))} />
           {undo}
@@ -496,12 +530,15 @@ export function TrainingGuide({ position, storageScope, workout, templates, hist
           <section className="active-next"><span>下一個動作</span>{nextItem ? <button onClick={() => openTraining(itemKey(nextItem))}>
             <strong>{nextItem.exerciseName}</strong><small>{phaseLabels[nextItem.phase ?? "main"]} · {nextItem.entries.length} 組 · {describeSet(nextItem.entries[0], nextItem.exerciseId, nextItem.note, nextItem.exerciseName)}</small>
             <ChevronRight size={20} /></button> : <p>可從完整課表切換其他動作，或儲存已完成組數。</p>}</section>
+          </div>
         </section>
         <footer className="training-dock">
-          {activeTimer && <RestTimer timer={activeTimer} label={restLabel} onChange={setTimer}
+          {activeTimer && <RestTimer key={activeTimer.entryId + activeTimer.kind} timer={activeTimer} label={restLabel} onChange={setTimer}
             onNext={activeTimer.kind === "work" || nextSet >= 0 ? goNext : undefined} nextLabel={activeTimer.kind === "work" ? "完成本組" : "下一組"} />}
           <div className="training-dock-row">
-            <span><small>{elapsedMinutes ? `已練 ${elapsedMinutes} 分鐘` : "訓練中"}</small><strong>{completedSets} / {totalSets} 組</strong></span>
+            {activeTimer?.kind === "rest" && nextSet >= 0
+              ? <span><small>下一組 · 第 {nextSet + 1} 組</small><strong>{describeSet(currentEntry, currentItem.exerciseId, currentItem.note, currentItem.exerciseName)}</strong></span>
+              : <span><small>{elapsedMinutes ? `已練 ${elapsedMinutes} 分鐘` : "訓練中"}</small><strong>{completedSets} / {totalSets} 組</strong></span>}
             {nextSet < 0 && nextItem && <button className="advance" onClick={() => openTraining(itemKey(nextItem))}>下一動作</button>}
             <button disabled={completedSets === 0} onClick={onCheckout}>儲存並打卡</button>
           </div>
@@ -513,92 +550,97 @@ export function TrainingGuide({ position, storageScope, workout, templates, hist
   return (
     <main className="guide-page">
       {notice && <p className="guide-inline-notice is-error" role="alert"><CircleAlert size={20} />{notice}<button onClick={() => setNotice("")}>關閉提示</button></p>}
-      <aside className="guide-filters" aria-label="動作篩選">
-        <section>
-          <h2>部位</h2>
-          <div className="filter-list">
-            {bodyParts.map((option) => <button key={option} className={bodyPart === option ? "filter-button filter-button--active" : "filter-button"} onClick={() => setBodyPart(option)}>{option}</button>)}
-          </div>
-        </section>
-        <section>
-          <div className="equipment-filter-heading"><h2>器材</h2><span>看圖挑選</span></div>
-          <div className="equipment-visual-grid">
-            {equipmentOptions.map((option) => (
-              <button key={option} className={equipment === option ? "equipment-card equipment-card--active" : "equipment-card"} onClick={() => setEquipment(option)}>
-                <EquipmentIcon equipment={option} size={38} />
-                <span>{option}</span>
-                <small>{contextualEquipmentCounts.get(option)} 動作</small>
-              </button>
-            ))}
-          </div>
-        </section>
-      </aside>
-
-      <section className="exercise-browser">
-        <div className="exercise-browser__heading"><div><span className="eyebrow">YOU LIAN / MOVE LIBRARY</span><h1>今天想練哪裡？</h1></div><button onClick={() => setLibraryOpen(true)}><LibraryBig size={18} />課表與進度{dataLoading ? <i /> : null}</button></div>
+      <header className="guide-heading">
+        <div className="guide-heading__title">
+          <ClubPhoto name="tokyo" sizes="(max-width: 760px) 72px, 124px" priority />
+          <h1>動作圖鑑</h1>
+        </div>
         <div className="library-quick-actions">
           <button className="custom-exercise-button" disabled={staleWorkout || dataLoading} onClick={() => setCustomOpen(true)}><Plus size={17} />自訂動作</button>
           <button disabled={staleWorkout || dataLoading} onClick={() => setAiOpen(true)}>請 AI 設計課表</button>
         </div>
-        <label className="exercise-search"><Search size={19} /><input aria-label="搜尋動作、部位或器材" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜尋動作、部位或器材" /></label>
-        <div className="movement-collections" aria-label="動作集合">{([['all', '全部動作'], ['favorites', '收藏動作'], ['recent', '最近查看']] as const).map(([id, label]) => <button key={id} aria-pressed={movementCollection === id} onClick={() => setMovementCollection(id)}>{label}</button>)}</div>
-        <div className="mobile-filter-row" aria-label="行動版動作篩選">
-          <select aria-label="部位" value={bodyPart} onChange={(event) => setBodyPart(event.target.value as "全部" | BodyPart)}>{bodyParts.map((option) => <option key={option}>{option}</option>)}</select>
-          <button onClick={() => setEquipmentOpen(true)}><SlidersHorizontal size={16} />{equipment === "全部" ? "器材" : equipment}</button><span>{totalResults} 個動作</span>
+        <button className="library-open" onClick={() => setLibraryOpen(true)}><LibraryBig size={18} />課表與進度{dataLoading && <i />}</button>
+      </header>
+      <aside className="guide-filters" aria-label="動作篩選">
+        <section>
+          <h2>部位</h2>
+          <div className="filter-list">
+            {bodyParts.map(option => <button key={option} aria-pressed={bodyPart === option} onClick={() => setBodyPart(option)}>{option}</button>)}
+          </div>
+        </section>
+        <section>
+          <div className="equipment-filter-heading"><h2>器材</h2><span>看圖挑選</span></div>
+          <EquipmentIndex counts={contextualEquipmentCounts} value={equipment} onChange={setEquipment} />
+        </section>
+      </aside>
+      <section className="exercise-browser" aria-label="動作索引">
+        <div className="exercise-search">
+          <Search size={19} />
+          <input type="search" aria-label="搜尋動作、部位或器材" value={query} onChange={event => setQuery(event.target.value)} placeholder="搜尋動作、部位或器材" />
+          {query && <button onClick={() => setQuery("")} aria-label="清除搜尋"><X size={17} /></button>}
         </div>
-        <div className="compact-equipment-strip" aria-label="以器材篩選動作">
-          {equipmentOptions.map((option) => (
-            <button key={option} className={equipment === option ? "equipment-card equipment-card--active" : "equipment-card"} onClick={() => setEquipment(option)}>
-              <EquipmentIcon equipment={option} size={34} />
-              <span>{option}</span>
-              <small>{contextualEquipmentCounts.get(option)}</small>
-            </button>
+        <div className="movement-collections" data-collection={movementCollection} role="group" aria-label="動作集合">
+          {([["all", "全部動作"], ["favorites", "收藏動作"], ["recent", "最近查看"], ["custom", "自訂清單"]] as const).map(([id, label]) => (
+            <button key={id} aria-pressed={movementCollection === id} onClick={() => {
+              if (id === "custom") setEquipment("全部");
+              setMovementCollection(id);
+            }}>{label}</button>
           ))}
         </div>
-        <span className="desktop-result-count">{totalResults} 個動作</span>
-        <div className="exercise-list" ref={listRef} onScroll={event => { position.current.list = event.currentTarget.scrollTop; }} aria-live="polite">
-          {filtered.length > 0 ? filtered.map((exercise) => {
-            const inWorkout = workout.items.some((item) => item.exerciseId === exercise.id);
-            return (
-              <div key={exercise.id} className={selected?.id === exercise.id ? "exercise-list-row exercise-list-row--active" : "exercise-list-row"}>
-                <button className="exercise-row-guide" aria-label={`查看${exercise.name}指引`} onClick={() => { rememberMovement(exercise.id); setSelectedId(exercise.id); detailRef.current?.scrollTo({ top: 0 }); if (window.matchMedia("(max-width: 760px)").matches) setGuideId(exercise.id); }}><span><strong>{exercise.name}</strong><small>{exercise.bodyParts.join(" · ")} / {exercise.equipment}</small></span></button>
-                <button className="movement-favorite" aria-label={`收藏${exercise.name}`} aria-pressed={movementPreferences.favorites.includes(exercise.id)} onClick={() => updateMovementPreferences({ ...movementPreferences, favorites: movementPreferences.favorites.includes(exercise.id) ? movementPreferences.favorites.filter(id => id !== exercise.id) : [...movementPreferences.favorites, exercise.id] })}><Star size={17} fill={movementPreferences.favorites.includes(exercise.id) ? "currentColor" : "none"} /></button>
-                <button className="exercise-row-add" aria-label={`${inWorkout ? "已加入" : "加入"}${exercise.name}`} disabled={inWorkout || staleWorkout} onClick={() => addExercise(exercise)}>{inWorkout ? <Check size={16} /> : <Plus size={16} />}{inWorkout ? "已加入" : "加入"}</button>
-              </div>
-            );
-          }) : null}
+        <div className="mobile-filter-row">
+          <div className="compact-filters" aria-label="部位與器材篩選">
+            <label className="body-part-select">
+              <select aria-label="部位" value={bodyPart} onChange={event => setBodyPart(event.target.value as "全部" | BodyPart)}>
+                {bodyParts.map(option => <option key={option} value={option}>{option === "全部" ? "所有部位" : option}</option>)}
+              </select>
+              <ChevronDown size={15} />
+            </label>
+            <button onClick={() => setEquipmentOpen(true)}><SlidersHorizontal size={16} />{equipment === "全部" ? "器材" : equipment}</button>
+          </div>
+          <span role="status">{totalResults} 個動作</span>
+          {(equipment !== "全部" || bodyPart !== "全部" || query) && <button className="clear-filters" onClick={clearFilters}>重設</button>}
+        </div>
+        <div className="exercise-list" ref={listRef} onScroll={event => { position.current.list = event.currentTarget.scrollTop; }}>
+          {resultRows.map(item => {
+            const added = workout.items.some(w => w.exerciseId === item.id);
+            const favorite = movementPreferences.favorites.includes(item.id);
+            const standard = "bodyParts" in item;
+            return <MovementRow key={item.id} name={item.name} added={added} active={standard && selected?.id === item.id}
+              custom={!standard} stale={staleWorkout} favorite={favorite}
+              meta={standard ? item.bodyParts.join("、") + " · " + item.equipment : item.bodyPart + " · 自訂 · " + (item.tracking === "time" ? "計時" : "次數")}
+              onOpen={() => {
+                if (!standard) {
+                  if (added) setBasketOpen(true);
+                  else addCustom(item);
+                  return;
+                }
+                rememberMovement(item.id);
+                setSelectedId(item.id);
+                detailRef.current?.scrollTo({ top: 0 });
+                if (window.matchMedia("(max-width: 760px)").matches) setGuideId(item.id);
+              }}
+              onFavorite={() => updateMovementPreferences({ ...movementPreferences, favorites:
+                favorite ? movementPreferences.favorites.filter(id => id !== item.id) : [...movementPreferences.favorites, item.id] })}
+              onAdd={() => standard ? addExercise(item) : addCustom(item)} />;
+          })}
           {!totalResults && <div className="exercise-list__empty"><p>{emptyMessage}</p><button onClick={clearFilters}>顯示全部動作</button></div>}
-          {!!filteredCustom.length && <div className="custom-exercise-list"><span>自訂動作 · {filteredCustom.length}</span>
-            {filteredCustom.map(item => {
-              const favorite = movementPreferences.favorites.includes(item.id);
-              const existing = workout.items.find(w => w.exerciseId === item.id);
-              return <div className="custom-movement-row" key={item.id}>
-                <button disabled={staleWorkout} onClick={() => {
-                  rememberMovement(item.id);
-                  if (!existing && !updateItems([...workout.items, { instanceId: crypto.randomUUID(), exerciseId: item.id, exerciseName: item.name,
-                    bodyPart: item.bodyPart, tracking: item.tracking, restSeconds: item.restSeconds, custom: true,
-                    entries: makeMovementEntries(storageScope, { id: item.id, name: item.name, tracking: item.tracking, sets: 1,
-                      reps: item.tracking === "reps" ? 10 : null, durationSeconds: item.tracking === "time" ? 30 : null }, history) }])) return;
-                  setBasketOpen(true);
-                }}><strong>{item.name}</strong><small>{item.bodyPart} · {item.tracking === "time" ? "計時" : "次數"}</small>{existing ? <Check size={16} /> : <Plus size={16} />}</button>
-                <button className="movement-favorite" aria-label={`收藏${item.name}`} aria-pressed={favorite}
-                  onClick={() => updateMovementPreferences({ ...movementPreferences, favorites: favorite ? movementPreferences.favorites.filter(id => id !== item.id) : [...movementPreferences.favorites, item.id] })}>
-                  <Star size={17} fill={favorite ? "currentColor" : "none"} />
-                </button>
-              </div>;
-            })}
-          </div>}
         </div>
       </section>
 
       {selected ? <article className="exercise-detail" ref={detailRef} onScroll={event => { position.current.detail = event.currentTarget.scrollTop; }} key={selected.id}>
         <header>
           <div><h2>{selected.name}</h2><p>{selected.bodyParts.join(" · ")} / {selected.equipment} / {selected.difficulty}</p></div>
-          <span>{activeItem ? `${completedCount(activeItem)} / ${activeItem.entries.length} 組完成` : "尚未加入訓練"}</span>
+          <button className="primary-button" disabled={staleWorkout} onClick={() => {
+            if (activeItem) openTraining(itemKey(activeItem));
+            else addExercise(selected);
+          }}>{activeItem ? "前往訓練" : "加入今日課表"}</button>
         </header>
-        <section className="movement-summary"><p>{selected.summary}</p><ul>{selected.cues.slice(0, 3).map(cue => <li key={cue}>{cue}</li>)}</ul><button className="primary-button" disabled={staleWorkout} onClick={() => { if (activeItem) openTraining(itemKey(activeItem)); else addExercise(selected); }}>{activeItem ? "前往訓練" : "加入今日課表"}</button></section>
-
+        <div className="movement-summary">
+          <p>{selected.summary}</p>
+          {activeItem && <span>{completedCount(activeItem)} / {activeItem.entries.length} 組完成</span>}
+        </div>
         <ExerciseDiagram exercise={selected} />
+        <div className="exercise-copy-grid"><GuideNotes exercise={selected} /></div>
         <EquipmentGuidance exercise={selected} />
 
         <section className="exercise-video" aria-label={`${selected.name} 示範影片`}>
@@ -613,7 +655,7 @@ export function TrainingGuide({ position, storageScope, workout, templates, hist
                 allowFullScreen
               /> : <button className="exercise-video__poster" onClick={() => setVideoActive(true)} aria-label={`播放 ${selected.name} 示範影片`}>
                 {youtubeThumbnail(selected.video.embedUrl) ? <img src={youtubeThumbnail(selected.video.embedUrl) ?? ""} alt="" loading="lazy" onError={event => { event.currentTarget.hidden = true; }} /> : null}
-                <span><Play size={26} fill="currentColor" />播放示範</span>
+                <span><Play size={26} fill="currentColor" />示範影片</span>
               </button>}
           </div>}
           {!videoNeedsReview(selected) ? <div className="exercise-video__credit">
@@ -623,8 +665,6 @@ export function TrainingGuide({ position, storageScope, workout, templates, hist
         </section>
 
         <div className="exercise-copy-grid">
-          <section><h3>教學</h3><ol>{selected.instructions.map((instruction) => <li key={instruction}>{instruction}</li>)}</ol></section>
-          <section><h3>動作重點</h3><ul>{selected.cues.map((cue) => <li key={cue}><Check size={16} />{cue}</li>)}</ul></section>
           <section className="recommendation"><h3>單獨練習參考</h3><p><strong>{selected.recommendation.sets} 組</strong> × <strong>{selected.tracking === "time" ? `${selected.recommendation.durationSeconds} 秒` : `${selected.recommendation.reps} 次`}</strong></p><p>組間休息 {selected.recommendation.restSeconds} 秒</p><small>{selected.recommendation.load}</small><p>課表會依用途安排不同份量；本次以「今日課表」的組數、次數與時間為準，可按身體狀態減量。</p></section>
           {suggestion ? <section className="progress-suggestion"><h3>依你的紀錄</h3><strong>{suggestion.title}</strong><p>{suggestion.detail}</p><small>{suggestion.meta}</small></section> : null}
         </div>
@@ -652,18 +692,23 @@ export function TrainingGuide({ position, storageScope, workout, templates, hist
         </div>
         <p className="safety-note"><CircleAlert size={18} />疼痛或不適請停止，必要時諮詢專業人員。</p>
       </article> : <article className="exercise-detail exercise-detail--empty">
-        <Search size={28} />
-        <h2>{filteredCustom.length ? "找到自訂動作" : "動作指引"}</h2>
-        <p>{filteredCustom.length ? "點選左側自訂動作，加入或查看今日課表。" : emptyMessage}</p>
+        <h2>{filteredCustom.length ? "自訂動作" : "動作指引"}</h2>
+        <p>{filteredCustom.length ? "點「加入」可連續挑選多個動作。選好後，從今日課表調整組數與順序。" : "選擇一個動作，這裡會顯示圖解、影片與練習重點。"}</p>
       </article>}
 
       {workout.items.length > 0 && <div className="guide-dock">
-        {owner && timer && !staleWorkout && <RestTimer timer={timer} label={restLabel} onChange={setTimer}
+        {owner && timer && !staleWorkout && <RestTimer collapsible key={timer.entryId + timer.kind} timer={timer} label={restLabel} onChange={setTimer}
           onNext={() => { setTimer(null); openTraining(itemKey(owner)); }} nextLabel="回到訓練" />}
         <div>
-          <button onClick={() => setBasketOpen(true)} aria-label={`今日課表 · ${workout.items.length}`}>
-            <ListChecks size={20} /><span>今日課表 · {workout.items.length}<small role="status">{addedName ? <><Check size={14} />已加入 {addedName}</> : `${completedSets} / ${totalSets} ${isCardioSequence(workout.items) ? "段" : "組"}完成`}</small></span>
-          </button>
+          <div className="guide-plan-link">
+            <button onClick={() => setBasketOpen(true)} aria-describedby="plan-status">
+              <ListChecks size={20} /><span>今日課表 · {workout.items.length}</span>
+            </button>
+            <small id="plan-status" role="status">
+              {addedName ? <span key={addedName}><Check size={14} />已加入 {addedName}</span>
+                : `${completedSets} / ${totalSets} ${isCardioSequence(workout.items) ? "段" : "組"}完成`}
+            </small>
+          </div>
           <button className="guide-start" onClick={() => staleWorkout ? onStale() : completedSets === totalSets ? onCheckout() : openTraining(itemKey(resumeItem))}>
             <PlayCircle size={19} />{staleWorkout ? "處理跨日訓練" : completedSets === totalSets ? "儲存並打卡" : completedSets || workout.trainingStartedAt ? "繼續訓練" : "開始訓練"}
           </button>
@@ -671,7 +716,9 @@ export function TrainingGuide({ position, storageScope, workout, templates, hist
       </div>}
       {undo}
       {overlays}
-      {equipmentOpen ? <TrainingSheet title="選擇器材" onClose={() => setEquipmentOpen(false)}><div className="training-sheet__body equipment-sheet-grid">{equipmentOptions.map(option => <button key={option} aria-pressed={equipment === option} onClick={() => { setEquipment(option); setEquipmentOpen(false); }}><EquipmentIcon equipment={option} size={28} /><span>{option}</span><small>{contextualEquipmentCounts.get(option)} 動作</small></button>)}</div></TrainingSheet> : null}
+      {equipmentOpen && <TrainingSheet title="選擇器材" onClose={() => setEquipmentOpen(false)}>
+        <EquipmentIndex inSheet counts={contextualEquipmentCounts} value={equipment} onChange={option => { setEquipment(option); setEquipmentOpen(false); }} />
+      </TrainingSheet>}
       {libraryOpen ? <TrainingLibraryDialog initialCustom={libraryLaunch === "custom"} initialWeek={libraryLaunch === "library"} initialCategory={category} loading={dataLoading} failed={dataError} stale={staleWorkout} customs={customExercises} onSave={onSaveTemplate} storageScope={storageScope} templates={allTemplates} history={history} overview={overview} workout={workout} onApply={applyTemplate} onDelete={onDeleteTemplate} onClose={closeLibrary} /> : null}
       {customOpen ? <TrainingSheet title="建立自訂動作" onClose={() => { if (!customBusy) setCustomOpen(false); }}>
         <form className="custom-exercise-dialog" onSubmit={(event) => { event.preventDefault(); void createCustomExercise(); }}>

@@ -27,11 +27,14 @@ export function PwaStatus() {
         if (!disposed && data.version && /^\d+\.\d+\.\d+$/.test(data.version)) setAvailableVersion(data.version !== __APP_VERSION__ ? data.version : null);
       } catch { /* Offline and local development do not need an update warning. */ }
     };
-    const onOnline = () => { setOnline(true); void check(); };
-    const onOffline = () => setOnline(false);
+    const onOnline = () => { setOnline(true); detectBusy(); void check(); };
+    const onOffline = () => { setOnline(false); detectBusy(); };
     const onInstall = (event: Event) => { event.preventDefault(); setInstallPrompt(event as InstallPromptEvent); };
     const onControllerChange = () => { if (requestedUpdate.current) window.location.reload(); };
-    const detectBusy = () => setBusy(!document.querySelector(".site-header") || document.body.classList.contains("training-mode-open") || !!document.querySelector('dialog[open], [role="dialog"], input:focus, textarea:focus'));
+    const detectBusy = () => setBusy(!document.querySelector(".site-header")
+      || document.body.classList.contains("training-mode-open")
+      || !!document.querySelector('dialog[open], [role="dialog"]')
+      || (navigator.onLine && !!document.querySelector("input:focus, textarea:focus")));
     const observer = new MutationObserver(detectBusy);
     observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "open"] });
     detectBusy();
@@ -70,7 +73,7 @@ export function PwaStatus() {
     } catch { requestedUpdate.current = false; setUpdating(false); setError("更新失敗，請確認網路後再試。"); }
   };
   if (busy) return null;
-  if (!online) return <div className="pwa-status pwa-status--offline" role="status"><WifiOff size={17} /><span>目前離線；訪客本機紀錄仍可使用。</span></div>;
+  if (!online) return <div className="pwa-status pwa-status--offline" role="status"><WifiOff size={17} /><span>目前離線，訪客仍可在這台裝置記錄。</span></div>;
   if (availableVersion) return <div className="pwa-status" role="status"><RefreshCw size={17} /><span>{error || `有新版本 ${availableVersion}，未送出的訓練紀錄會保留。`}</span><button disabled={updating} onClick={() => void update()}>{updating ? "更新中…" : "立即更新"}</button></div>;
   if (ready && installPrompt && !dismissed && !window.matchMedia("(display-mode: standalone)").matches) return <div className="pwa-status" role="status"><Download size={17} /><span>加到主畫面，下次更快開始訓練</span><button onClick={() => { void installPrompt.prompt().then(() => installPrompt.userChoice).then(result => { setInstallPrompt(null); if (result.outcome === "dismissed") dismiss(); }).catch(() => setInstallPrompt(null)); }}>安裝</button><button onClick={dismiss} aria-label="暫時關閉安裝提示"><X size={16} /></button></div>;
   return null;

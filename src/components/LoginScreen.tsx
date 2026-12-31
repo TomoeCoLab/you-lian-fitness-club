@@ -1,6 +1,8 @@
-import { ArrowRight, HardDrive, LockKeyhole, Users } from "lucide-react";
+import { ArrowRight, HardDrive } from "lucide-react";
 import type { AppConfig } from "../types";
 import { Brand } from "./Brand";
+
+import { ClubPhoto, Credit } from "./ClubPhoto";
 
 type LoginScreenProps = {
   config: AppConfig;
@@ -19,29 +21,28 @@ const errorMessages: Record<string, string> = {
 export function LoginScreen({ config, authError, onGuest }: LoginScreenProps) {
   return (
     <main className="login-screen">
-      <header className="login-header"><Brand /><span>私人健身打卡圈</span></header>
+      <header className="login-header"><Brand /><span>私人運動日誌</span></header>
       <section className="login-hero">
-        <img src="/hero-squat.webp" alt="重量訓練者在深蹲架進行訓練" fetchPriority="high" />
+        <figure>
+          <ClubPhoto name="hiyoshi" sizes="(max-width: 820px) 100vw, 60vw" priority />
+          <figcaption><span>日吉丘，與朋友一起跑步。</span><Credit name="hiyoshi" /></figcaption>
+        </figure>
         <div className="login-hero__copy">
-          <h1>今天，<br />有練。</h1>
-          <p>和熟悉的人留下真實的訓練，不排名，也不製造壓力。</p>
+          <h1>今天，有練<span>。</span></h1>
+          <p>挑幾個動作，排一張自己的課表。<br />把每一次練習記在日曆上。</p>
+          {authError && <p className="login-error" role="alert">{errorMessages[authError] ?? "登入失敗，請再試一次。"}</p>}
+          {!config.demo && !config.configured && <p className="login-error" role="alert">站主尚未完成 Discord OAuth 設定。</p>}
           <div className="login-actions">
-            <a className="primary-button primary-button--light" href="/api/auth/login">
+            <a className="primary-button" href="/api/auth/login">
               {config.demo ? "進入本機示範" : "使用 Discord 登入"}<ArrowRight size={20} />
             </a>
-            <button className="guest-button" onClick={onGuest}>
-              以訪客模式使用<HardDrive size={18} />
-            </button>
+            <p>「今天有練」伺服器成員可同步紀錄，和朋友分享訓練。</p>
+            <button className="guest-button" onClick={onGuest}>以訪客模式使用<HardDrive size={18} /></button>
+            <p>訪客的日曆、訓練與照片只存在這個瀏覽器，不會同步或公開。</p>
           </div>
-          <span className="guest-note">訪客資料只保存在這個瀏覽器，不會同步或公開。</span>
-          {authError ? <p className="login-error" role="alert">{errorMessages[authError] ?? "登入失敗，請再試一次。"}</p> : null}
-          {!config.demo && !config.configured ? <p className="login-error">站主尚未完成 Discord OAuth 設定。</p> : null}
         </div>
       </section>
-      <section className="login-principles">
-        <div><Users size={24} /><strong>社群功能限伺服器成員</strong><span>只有先受邀加入「今天有練」的成員能同步與分享。</span></div>
-        <div><LockKeyhole size={24} /><strong>訪客完全留在本機</strong><span>個人日曆、訓練與照片不會送到伺服器。</span></div>
-      </section>
+      <footer className="site-footer"><Credit /></footer>
     </main>
   );
 }

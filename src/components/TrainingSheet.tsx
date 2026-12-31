@@ -7,6 +7,15 @@ export function TrainingSheet({ title, onClose, children, className = "" }: { ti
   useDialogBack(onClose);
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const pointer = useRef<{ id: number; start: number } | null>(null);
+  const finish = (cancel: boolean, end: number) => {
+    const touch = pointer.current;
+    if (!touch || !ref.current) return;
+    pointer.current = null;
+    ref.current.classList.remove("is-pulling");
+    ref.current.style.removeProperty("--pull");
+    if (!cancel && end - touch.start > 84) close.current();
+  };
   const close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {
@@ -25,7 +34,23 @@ export function TrainingSheet({ title, onClose, children, className = "" }: { ti
     onCancel={(event) => { event.preventDefault(); event.stopPropagation(); close.current(); }}
     onClick={(event) => { if (event.target === event.currentTarget) close.current(); }}>
     <div className="training-sheet__surface">
-      <header className="training-sheet__header"><h2 id={titleId}>{title}</h2><button type="button" onClick={onClose} aria-label={`關閉${title}`}><X size={22} /></button></header>
+      <header className="training-sheet__header"
+        onPointerDown={event => {
+          if (event.pointerType !== "touch" || !event.isPrimary || (event.target as Element).closest("button")
+              || !window.matchMedia("(max-width: 760px)").matches) return;
+          pointer.current = { id: event.pointerId, start: event.clientY };
+          event.currentTarget.setPointerCapture(event.pointerId);
+          ref.current?.classList.add("is-pulling");
+        }}
+        onPointerMove={event => {
+          if (pointer.current?.id !== event.pointerId) return;
+          ref.current?.style.setProperty("--pull", Math.max(0, event.clientY - pointer.current.start) + "px");
+        }}
+        onPointerUp={event => { if (pointer.current?.id === event.pointerId) finish(false, event.clientY); }}
+        onLostPointerCapture={() => finish(true, 0)}>
+        <h2 id={titleId}>{title}</h2>
+        <button type="button" onClick={onClose} aria-label={`關閉${title}`}><X size={22} /></button>
+      </header>
       {children}
     </div>
   </dialog>;

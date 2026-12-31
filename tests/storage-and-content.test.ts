@@ -5,6 +5,7 @@ import { runInNewContext } from "node:vm";
 import { loadWorkout, saveWorkout, clearWorkout, emptyWorkout } from "../src/lib/workoutStore.ts";
 import { loadMovementPreferences, saveMovementPreferences } from "../src/lib/movementPreferences.ts";
 import { exercises } from "../src/data/exercises.ts";
+import { formatCheckinTime } from "../src/lib/date.ts";
 import { videoNeedsReview, videoFrameClass } from "../src/lib/exerciseGuidance.ts";
 import { contentReviews } from "../src/data/contentReviews.generated.ts";
 import { diagramNeedsReplacement } from "../src/lib/contentAudit.ts";
@@ -82,15 +83,70 @@ test("submission recovery returns original result without another POST", async (
   } finally { globalThis.fetch = original; }
 });
 
+test("the journal and activity detail use the same Taipei clock for D1 and guest check-ins", () => {
+  assert.equal(formatCheckinTime("2026-09-24 11:31:03"), "19:31");
+  assert.equal(formatCheckinTime("2026-09-24T11:31:03.221Z"), "19:31");
+  assert.equal(formatCheckinTime("2026-09-24T19:31:03+08:00"), "19:31");
+  assert.equal(formatCheckinTime("2026-09-24 16:03:00"), "00:03");
+  assert.equal(formatCheckinTime("invalid"), "已完成");
+});
+
 test("service worker keeps unrelated caches and never intercepts auth or version requests", async () => {
   const handlers: Record<string, (event: any) => void> = {};
   const removed: string[] = [];
   runInNewContext(readFileSync(new URL("../public/sw.js", import.meta.url), "utf8"), {
     self: { addEventListener: (name: string, fn: (event: any) => void) => { handlers[name] = fn; }, clients: { claim: async () => {} }, location: { origin: "https://example.com" } },
-    caches: { keys: async () => ["other-app", "you-lian-shell-v2", "you-lian-shell-v3"], delete: async (key: string) => { removed.push(key); } }, URL,
+    caches: { keys: async () => ["other-app", "you-lian-shell-v2", "you-lian-shell-v3", "you-lian-shell-v4"], delete: async (key: string) => { removed.push(key); } }, URL,
   });
   let promise: Promise<unknown> | undefined;
   handlers.activate({ waitUntil: (value: Promise<unknown>) => { promise = value; } }); await promise;
-  assert.deepEqual(removed, ["you-lian-shell-v2"]);
+  assert.deepEqual(removed, ["you-lian-shell-v2", "you-lian-shell-v3"]);
   for (const path of ["/api/me", "/api/auth/discord", "/version.json"]) handlers.fetch({ request: { method: "GET", url: `https://example.com${path}` }, respondWith: () => assert.fail("private response must not be cached") });
+});
+
+test("one visit caches the compiled app and a separate credits document for offline use", async () => {
+  const origin = "https://example.com";
+  const handlers: Record<string, (event: any) => void> = {};
+  const saved = new Map<string, string>();
+  const shell = '<script type="module" src="/assets/index-abc.js"></script>' +
+    '<link rel="modulepreload" href="/assets/exercise-data-a_b.js">' +
+    '<link rel="stylesheet" href="/assets/index-123.css"><link href="/api/me">';
+  const cache = {
+    async addAll(keys: string[]) {
+      keys.forEach(key => saved.set(key, key === "/" ? shell : key));
+    },
+    async match(key: string) { return saved.has(key) ? new Response(saved.get(key)) : undefined; },
+    async put(key: string, value: Response) { saved.set(key, await value.text()); },
+  };
+  let online = true;
+  runInNewContext(readFileSync(new URL("../public/sw.js", import.meta.url), "utf8"), {
+    self: { addEventListener: (name: string, fn: (event: any) => void) => { handlers[name] = fn; }, location: { origin } },
+    caches: { open: async () => cache, match: cache.match }, URL, Response,
+    fetch: async () => {
+      if (!online) throw new Error("offline");
+      return new Response("Photo credits");
+    },
+  });
+  const waits: Promise<unknown>[] = [];
+  const waitUntil = (job: Promise<unknown>) => waits.push(job);
+  handlers.install({ waitUntil });
+  await Promise.all(waits);
+  assert.deepEqual([...saved.keys()].filter(key => key.startsWith("/assets/")),
+    ["/assets/index-abc.js", "/assets/exercise-data-a_b.js", "/assets/index-123.css"]);
+  assert.equal(saved.has("/api/me"), false);
+  const visit = async (path: string) => {
+    let response: Promise<Response> | undefined;
+    handlers.fetch({
+      request: { method: "GET", url: origin + path, mode: "navigate" }, waitUntil,
+      respondWith: (value: Promise<Response>) => { response = value; },
+    });
+    assert.ok(response);
+    const page = await response;
+    await Promise.all(waits);
+    return page.text();
+  };
+  assert.equal(await visit("/credits"), "Photo credits");
+  online = false;
+  assert.equal(await visit("/"), shell);
+  assert.equal(await visit("/credits.html"), "Photo credits");
 });

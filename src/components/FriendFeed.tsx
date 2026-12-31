@@ -1,19 +1,19 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChartNoAxesColumn } from "lucide-react";
 import type { Checkin, ReactionKind } from "../types";
-import { formatMonth, formatSelectedDate } from "../lib/date";
+import { formatSelectedDate } from "../lib/date";
 import { ActivityRail } from "./ActivityRail";
+import { ClubMark } from "./Brand";
+import { ClubPhoto, Credit } from "./ClubPhoto";
+import { MonthHeading, useMonthTurn, type MonthPaging } from "./MonthHeading";
 
-type FriendFeedProps = {
-  month: Date;
+type FriendFeedProps = MonthPaging & {
   checkins: Checkin[];
   localOnly?: boolean;
-  onPreviousMonth: () => void;
-  onNextMonth: () => void;
-  onToday: () => void;
+  onProgress: () => void;
   onReact?: (checkinId: string, reaction: ReactionKind | null) => Promise<void>;
 };
 
-export function FriendFeed({ month, checkins, localOnly = false, onReact, onPreviousMonth, onNextMonth, onToday }: FriendFeedProps) {
+export function FriendFeed({ checkins, localOnly, onReact, onProgress, ...paging }: FriendFeedProps) {
   const groups = new Map<string, Checkin[]>();
   for (const checkin of checkins) {
     const group = groups.get(checkin.date) ?? [];
@@ -21,24 +21,35 @@ export function FriendFeed({ month, checkins, localOnly = false, onReact, onPrev
     groups.set(checkin.date, group);
   }
   const dates = [...groups.keys()].sort((a, b) => b.localeCompare(a));
-
+  const page = useMonthTurn(paging.month);
+  const photo = localOnly ? "mukogawa" : "hiyoshi";
   return (
     <section className="friend-feed">
       <header>
-        <div><h1>{localOnly ? "我的紀錄" : "好友動態"}</h1><p>{localOnly ? "只保存在這個瀏覽器，不會同步到其他裝置。" : "這裡只會出現已加入「今天有練」的訓練紀錄。"}</p></div>
-        <div className="friend-feed__month" aria-label="好友動態月份">
-          <strong>{formatMonth(month)}</strong>
-          <button onClick={onPreviousMonth} aria-label="上個月"><ChevronLeft size={19} /></button>
-          <button onClick={onNextMonth} aria-label="下個月"><ChevronRight size={19} /></button>
-          <button onClick={onToday}>本月</button>
-        </div>
+        <h1>{localOnly ? "我的紀錄" : "好友動態"}</h1>
+        <p>{localOnly ? "紀錄保存在這個瀏覽器，換裝置前記得備份。" : "這裡只會出現「今天有練」社團成員的紀錄。"}</p>
+        <button className="activity-progress-link" onClick={onProgress}><ChartNoAxesColumn size={19} />我的訓練進度</button>
+        <figure>
+          <ClubPhoto name={photo} sizes="(max-width: 760px) 38vw, 390px" />
+          <figcaption><Credit name={photo} /></figcaption>
+        </figure>
       </header>
-      {dates.length ? dates.map((date) => (
-        <div className="friend-feed__day" key={date}>
-          <span className="friend-feed__date">{formatSelectedDate(date)}</span>
-          <ActivityRail date={date} checkins={groups.get(date) ?? []} localOnly={localOnly} onReact={onReact} />
+      <div className="feed-pages">
+        <MonthHeading {...paging} feed />
+        <div ref={page}>
+          {dates.length ? dates.map((date) => (
+            <div className="friend-feed__day" key={date}>
+              <time className="friend-feed__date" dateTime={date}>{formatSelectedDate(date)}</time>
+              <ActivityRail date={date} checkins={groups.get(date) ?? []} localOnly={localOnly} onReact={onReact} />
+            </div>
+          )) : (
+            <div className="friend-feed__empty"><ClubMark />
+              <p>{localOnly ? "這個月還沒有訓練紀錄。" : "這個月還沒有好友動態。"}</p>
+              <small>試著往前翻一個月，或用「今天有練」記下一次訓練。</small>
+            </div>
+          )}
         </div>
-      )) : <p className="friend-feed__empty">{localOnly ? "這個月還沒有訓練紀錄。" : "這個月還沒有好友動態。"}</p>}
+      </div>
     </section>
   );
 }

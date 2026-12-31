@@ -1,9 +1,10 @@
+import { ClubMark } from "./Brand";
 import { volumeSummary } from "../lib/trainingStats";
 import { treadmillSummary } from "../lib/cardio";
 import { useDialogBack } from "../lib/useDialogBack";
 import { phaseLabels } from "../lib/workoutPlan";
 import { describeSet, describeExercise } from "../lib/recordDisplay";
-import { Camera, Check, ChevronRight, ImageIcon, Plus, X, Dumbbell, UsersRound, TabletSmartphone } from "lucide-react";
+import { Camera, Check, ChevronRight, ImageIcon, Plus, X, UsersRound, TabletSmartphone } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { CheckinDraft, CheckinMode, Exercise } from "../types";
@@ -165,13 +166,14 @@ export function CheckinDrawer({ date, prefill, onClose, onSave, localOnly = fals
   return createPortal(
     <div className="drawer-layer" role="presentation">
       <button className="drawer-scrim" disabled={saving || optimizingPhoto} onClick={onClose} aria-label="關閉打卡視窗" />
-      <aside ref={dialogRef} className="checkin-drawer" role="dialog" aria-modal="true" aria-labelledby="checkin-title" tabIndex={-1}>
+      <section ref={dialogRef} className="checkin-drawer" role="dialog" aria-modal="true" aria-labelledby="checkin-title" tabIndex={-1}>
         <form onSubmit={(event) => { event.preventDefault(); void submit(); }}>
           <header className="drawer-header">
             <div><h2 id="checkin-title">{date === todayKey() ? "今天練了什麼？" : "補記 " + date + " 的訓練"}</h2><p>{formatSelectedDate(date)}</p></div>
             <button ref={closeRef} type="button" disabled={saving || optimizingPhoto} className="icon-button icon-button--plain" onClick={onClose} aria-label="關閉"><X size={28} /></button>
           </header>
 
+          <div className="drawer-body">
           {prefill ? <p className="checkout-preserve-note">這次會保存已完成的逐組紀錄；尚未完成的動作與組數會保留在今日課表。</p> : <div className="mode-list" role="radiogroup" aria-label="打卡深度">
             {options.map((option) => (
               <button type="button" className={`mode-row${mode === option.mode ? " mode-row--selected" : ""}`} key={option.mode} onClick={() => {
@@ -187,7 +189,7 @@ export function CheckinDrawer({ date, prefill, onClose, onSave, localOnly = fals
           </div>}
 
           {mode === "quick" ? (
-            <div className="quick-state"><span className="quick-state__mark"><Dumbbell size={26} /></span><div><strong>今天有練，就值得留下。</strong><p>不需要填內容，按下完成即可。</p></div></div>
+            <div className="quick-state"><span className="quick-state__mark"><ClubMark /></span><div><strong>只想記下今天有練？</strong><p>按「完成打卡」就會在日曆上圈起今天。</p></div></div>
           ) : (
             <div className="drawer-form">
               <div className="form-grid">
@@ -241,6 +243,7 @@ export function CheckinDrawer({ date, prefill, onClose, onSave, localOnly = fals
               <button type="button" onClick={() => setDiscard(false)}>返回</button></>
               : <button type="button" disabled={saving || optimizingPhoto} onClick={() => setDiscard(true)}>捨棄打卡草稿</button>}
           </div>}
+          </div>
           <footer className="drawer-actions">
             <div className="visibility-row">{localOnly ? <TabletSmartphone size={18} /> : <UsersRound size={18} />}<span>{localOnly ? "只保存在這個瀏覽器" : "只顯示給「今天有練」伺服器成員"}</span></div>
             {mode === "quick" && !!(workoutType || duration || note || photo || photoMissing) && <p className="quick-draft-warning">快速打卡只記錄日期，先前填寫的內容與照片不會送出。切回一般紀錄即可保留。</p>}
@@ -249,7 +252,7 @@ export function CheckinDrawer({ date, prefill, onClose, onSave, localOnly = fals
             <button type="submit" className="primary-button" disabled={saving || optimizingPhoto || (mode !== "quick" && photoMissing)}>{saving ? "儲存中…" : "完成打卡"}</button>
           </footer>
         </form>
-      </aside>
+      </section>
     </div>,
     document.body,
   );

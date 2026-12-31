@@ -1,89 +1,44 @@
-import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ClubPhoto, clubPhotos, Credit } from "./ClubPhoto";
 
-const slides = [
-  { src: "/hero-squat.webp", alt: "運動者在深蹲架進行槓鈴深蹲" },
-  { src: "/hero-deadlift.webp", alt: "運動者在工業風健身房進行羅馬尼亞硬舉" },
-  { src: "/hero-cable.webp", alt: "運動者在滑輪機進行站姿划船" },
-  { src: "/hero-lunge.webp", alt: "運動者手持壺鈴進行弓箭步" },
-] as const;
+const slides = ["yuandong", "mukogawa", "tokyo", "hiyoshi"] as const;
 
 export function HeroCarousel() {
-  const [returning] = useState(() => {
-    try { return sessionStorage.getItem("you-lian:visited") === "1"; } catch { return false; }
-  });
-  useEffect(() => {
-    try { sessionStorage.setItem("you-lian:visited", "1"); } catch { /* Optional layout preference. */ }
-  }, []);
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const pausedByInteraction = useRef(false);
+  const [index, setIndex] = useState(0);
+  const [play, setPlay] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const name = slides[index];
 
   useEffect(() => {
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (paused || reduceMotion) return;
+    if (!play || hovered) return;
     const interval = window.setInterval(() => {
-      if (document.visibilityState === "visible") setActiveIndex((current) => (current + 1) % slides.length);
-    }, 7000);
+      if (document.visibilityState === "visible") setIndex(current => (current + 1) % slides.length);
+    }, 9000);
     return () => window.clearInterval(interval);
-  }, [paused]);
+  }, [play, hovered]);
 
-  const move = (amount: number) => setActiveIndex((current) => (current + amount + slides.length) % slides.length);
-  const pauseTemporarily = () => {
-    if (!pausedByInteraction.current) setPaused(true);
-  };
+  function select(index: number) {
+    setIndex((index + slides.length) % slides.length);
+    setPlay(false);
+  }
 
   return (
-    <section
-      className={returning ? "hero hero--compact" : "hero"}
-      aria-roledescription="輪播"
-      aria-label="YOU LIAN 訓練影像"
-      onMouseEnter={pauseTemporarily}
-      onMouseLeave={() => { if (!pausedByInteraction.current) setPaused(false); }}
-      onFocusCapture={pauseTemporarily}
-      onBlurCapture={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget) && !pausedByInteraction.current) setPaused(false);
-      }}
-    >
-      <div className="hero__slides">
-        {slides.map((slide, index) => (
-          <img
-            key={slide.src}
-            className={index === activeIndex ? "hero__slide hero__slide--active" : "hero__slide"}
-            src={slide.src}
-            alt={index === activeIndex ? slide.alt : ""}
-            aria-hidden={index !== activeIndex}
-            loading={index === 0 ? "eager" : "lazy"}
-            fetchPriority={index === 0 ? "high" : "auto"}
-            decoding="async"
-          />
-        ))}
+    <figure className="photo-journal" aria-roledescription="輪播" aria-label="YOU LIAN 訓練影像">
+      <div onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
+        <ClubPhoto key={name} name={name} sizes="(max-width: 760px) 100vw, (max-width: 1440px) 42vw, 535px" priority />
       </div>
-      <h1>今天，<span>有練。</span></h1>
-      <div className="hero__controls">
-        <button onClick={() => move(-1)} aria-label="上一張訓練照片"><ChevronLeft size={21} /></button>
-        <div className="hero__dots" aria-label="選擇訓練照片">
-          {slides.map((slide, index) => (
-            <button
-              key={slide.src}
-              className={index === activeIndex ? "hero__dot hero__dot--active" : "hero__dot"}
-              onClick={() => setActiveIndex(index)}
-              aria-label={`第 ${index + 1} 張照片`}
-              aria-current={index === activeIndex ? "true" : undefined}
-            />
-          ))}
+      <figcaption>
+        <span aria-live={play ? "off" : "polite"}>{clubPhotos[name].title} <Credit name={name} /></span>
+        <div className="photo-controls">
+          <button onClick={() => setPlay(value => !value)} aria-pressed={play}>{play ? "暫停換圖" : "自動換圖"}</button>
+          <button onClick={() => select(index - 1)} aria-label="上一張訓練照片"><ChevronLeft size={17} /></button>
+          <select value={index} aria-label="選擇訓練照片" onChange={event => select(Number(event.target.value))}>
+            {slides.map((id, i) => <option key={id} value={i}>{i + 1} / {slides.length}</option>)}
+          </select>
+          <button onClick={() => select(index + 1)} aria-label="下一張訓練照片"><ChevronRight size={17} /></button>
         </div>
-        <button onClick={() => move(1)} aria-label="下一張訓練照片"><ChevronRight size={21} /></button>
-        <button
-          onClick={() => {
-            pausedByInteraction.current = !paused;
-            setPaused((current) => !current);
-          }}
-          aria-label={paused ? "繼續自動輪播" : "暫停自動輪播"}
-        >
-          {paused ? <Play size={17} /> : <Pause size={17} />}
-        </button>
-      </div>
-    </section>
+      </figcaption>
+    </figure>
   );
 }

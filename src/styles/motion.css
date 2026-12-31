@@ -1,0 +1,50 @@
+/* Keep all progress independent of CSS time. Only the presentation animates. */
+@keyframes arrive { from { opacity: .18; translate: 0 7px; } to { opacity: 1; translate: none; } }
+@keyframes enter-down { from { opacity: .1; translate: 0 -5px; } }
+@keyframes fade { from { opacity: .15; } to { opacity: 1; } }
+@keyframes develop { from { opacity: .25; clip-path: inset(0 0 7% 0); } to { opacity: 1; clip-path: inset(0); } }
+@keyframes open-sheet { from { opacity: .55; transform: translateY(22px); } to { opacity: 1; transform: none; } }
+@keyframes open-drawer { from { opacity: .65; transform: translateX(34px); } }
+@keyframes pencil { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes place { from { opacity: .5; scale: .82; rotate: -8deg; } to { opacity: 1; scale: 1; rotate: 0deg; } }
+@keyframes breathe { from { opacity: .5; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .login-hero__copy, .today-training, .friend-feed > header, .guide-heading { animation: arrive 335ms var(--ease); }
+  .workspace, .feed-pages, .exercise-browser, .guide-filters { animation: fade 330ms var(--ease); }
+  .exercise-detail, .movement-guide-sheet .training-sheet__body, .activity-rail, .template-card--preview .template-preview-list,
+  .interval-numbers, .workout-log { animation: fade 225ms var(--ease); }
+  .workout-brief, .interval-title { animation: arrive 300ms var(--ease); }
+  .active-workout-header, .interval-display, .training-dock, .interval-actions { animation: fade var(--turn) var(--ease); }
+  .training-sheet[open] .training-sheet__surface, .training-library, .data-management, .activity-detail, .stale-workout-dialog, .guide-dock {
+    animation: open-sheet 270ms var(--ease);
+  }
+  .training-sheet[open]::backdrop, .modal-backdrop, .drawer-layer, .activity-detail-layer { animation: fade 215ms var(--ease); }
+  .checkin-drawer { animation: open-drawer 265ms var(--ease); }
+  .toast, .pwa-status, .guide-inline-notice, .interval-confirm { animation: fade 185ms var(--ease); }
+  .day-stamp path { stroke-dasharray: 1; animation: pencil 440ms var(--ease); }
+  .calendar-day--selected .calendar-day__number, .toast .club-mark, .set-editor__complete[aria-pressed=true] svg,
+  .exercise-row-add:disabled .lucide-check, .movement-favorite[aria-pressed=true] svg, .session-reaction--active svg { animation: place 190ms var(--ease); }
+  .guide-plan-link small span { display: block; text-overflow: ellipsis; overflow: hidden; animation: arrive 210ms var(--ease); color: var(--leaf); }
+  .time-track path:last-child { transition: stroke-dashoffset 400ms linear; }
+  .app-loading:not(.app-loading--error) .club-mark { animation: breathe 950ms ease-in-out alternate infinite; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .brand .club-mark, .club-photo img { transition: scale var(--reveal) var(--ease); }
+  .brand:hover .club-mark, .club-photo:hover img { scale: 1.025; }
+  button .lucide-arrow-right, a .lucide-arrow-right, button .lucide-chevron-right { transition: translate var(--tap) var(--ease); }
+  :is(button:enabled, a):hover :is(.lucide-arrow-right, .lucide-chevron-right) { translate: 3px; }
+  .exercise-row-guide:hover strong, .profile-menu button:hover { color: var(--leaf); }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: no-preference) {
+  .checkin-drawer { animation-name: open-sheet; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  .training-sheet::backdrop { animation: none; }
+  .club-photo:hover img, .brand:hover .club-mark { scale: 1; }
+}

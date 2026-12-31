@@ -1,0 +1,272 @@
+.app-shell, .login-screen {
+  margin: 0 auto;
+  max-width: calc(var(--frame) + var(--left) + var(--right));
+  padding: 0 var(--right) max(var(--nav), var(--safe-bottom)) var(--left);
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+.site-header, .login-header {
+  min-height: var(--header);
+  padding-top: var(--safe-top);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--paper);
+  border-bottom: 1px solid var(--forest);
+  gap: var(--space-4);
+}
+.site-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+.brand { display: inline-flex; align-items: center; gap: 10px; color: var(--forest); text-decoration: none; width: fit-content; min-height: var(--hit); }
+.club-mark { width: 54px; color: var(--forest); }
+.wordmark { display: grid; justify-items: center; gap: 5px; white-space: nowrap; }
+.wordmark strong { font: 600 1.875rem/1 var(--book); letter-spacing: .065em; }
+.wordmark > span { font: 600 .6875rem/1 var(--ui); letter-spacing: .14em; }
+.site-header__actions { display: flex; align-items: center; gap: clamp(10px, 2.3vw, 32px); justify-self: end; min-width: 0; }
+.site-header__actions > .primary-button { min-height: var(--hit); padding: 9px 15px; white-space: nowrap; gap: 6px; }
+.desktop-nav, .mobile-nav {
+  --position: 0;
+  display: grid;
+  position: relative;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-self: stretch;
+}
+:where(nav)[data-view="activity"] { --position: 1; }
+:where(nav)[data-view="guide"] { --position: 2; }
+.desktop-nav { width: clamp(270px, 25vw, 366px); }
+.mobile-nav { display: none; }
+.desktop-nav button, .mobile-nav button { color: var(--muted); border-radius: 0; }
+.desktop-nav button { font-size: 1rem; font-weight: 400; letter-spacing: .04em; padding-inline: 0; }
+:is(.desktop-nav, .mobile-nav) button:is([aria-current], :hover) { background: transparent; color: var(--forest); font-weight: 500; }
+.desktop-nav::after, .mobile-nav::after {
+  content: "";
+  background: var(--clay);
+  pointer-events: none;
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  width: 33.3333%;
+  height: 3px;
+  transform: translateX(calc(var(--position) * 100%)) scaleX(.48);
+  transition: transform var(--turn) var(--ease);
+}
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  background: var(--soft);
+  color: var(--forest);
+  border-radius: 50%;
+  font: 500 .9375rem/1 var(--book);
+  overflow: hidden;
+}
+.avatar:empty::before { content: attr(data-initial); }
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.avatar--lg { width: 46px; height: 46px; font-size: 1.125rem; }
+.avatar--sm { width: 24px; height: 24px; font: 400 .75rem/1 var(--ui); }
+.profile-control { position: relative; min-width: 0; }
+.profile-trigger { padding: 0; gap: 9px; }
+.profile-trigger > span + span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 12ch; }
+.profile-trigger[aria-expanded="true"] > svg { rotate: 180deg; }
+.profile-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 7px);
+  z-index: 1;
+  width: min(268px, 90vw);
+  max-height: calc(100dvh - var(--header) - var(--nav) - 14px);
+  overflow-y: auto;
+  padding: 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--white);
+  box-shadow: var(--floating);
+  animation: enter-down 190ms var(--ease);
+}
+.profile-menu > div { display: flex; gap: var(--space-3); padding: 8px 8px 16px; align-items: center; margin-bottom: 6px; border-bottom: 1px solid var(--rule); }
+.profile-menu small, .profile-menu strong { display: block; }
+.profile-menu [role=menuitem] {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--hit);
+  padding-inline: 10px;
+  color: var(--forest);
+  text-decoration: none;
+  font-size: var(--small);
+  font-weight: 500;
+}
+.profile-menu a:hover { background: var(--soft); }
+.site-footer {
+  padding: 22px 0 38px;
+  margin-top: var(--spread);
+  border-top: 1px solid var(--rule);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 24px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: var(--caption);
+}
+.club-photo { position: relative; overflow: hidden; background: var(--ivory); }
+.club-photo > img { width: 100%; height: 100%; object-fit: cover; }
+.club-photo[data-status="ready"] img { animation: develop var(--reveal) var(--ease); }
+.club-photo[data-status="failed"] { display: grid; place-content: center; text-align: center; padding: var(--space-4); font-size: var(--small); color: var(--muted); }
+figcaption, .photo-credit { color: var(--muted); font-size: var(--caption); }
+.photo-credit { text-decoration-color: var(--edge); }
+figcaption { display: flex; align-items: center; justify-content: space-between; gap: 4px 14px; flex-wrap: wrap; }
+.login-header > span { color: var(--forest); letter-spacing: .14em; font: 500 1rem var(--book); }
+.login-hero { display: grid; grid-template-columns: 1.68fr 1fr; align-items: center; padding-top: var(--spread); gap: clamp(40px, 7vw, 112px); }
+.login-hero figure { align-self: stretch; display: flex; flex-direction: column; }
+.login-hero .club-photo { flex: 1; min-height: clamp(480px, 66vh, 790px); }
+.login-hero img { position: absolute; inset: 0; object-position: 58% center; }
+.login-hero figcaption { padding: 10px 0; }
+.login-hero__copy { padding: 12px 0 32px; max-width: 378px; }
+.login-hero h1 { margin-bottom: var(--space-6); font-size: clamp(2.375rem, 3.9vw, 3.5rem); white-space: nowrap; }
+.login-hero h1 span { color: var(--clay); }
+.login-hero__copy > p { font-size: clamp(1rem, 1.4vw, 1.125rem); }
+.login-actions { display: grid; gap: 9px; margin-top: 46px; }
+.login-actions > :is(a, button) { justify-content: space-between; font-size: 1rem; min-height: 54px; }
+.login-actions p { color: var(--muted); font-size: var(--small); }
+.guest-button { margin-top: var(--space-4); }
+.login-hero__copy .login-error { margin-top: 14px; color: var(--alert); font-size: var(--small); }
+.login-error + .login-actions { margin-top: 14px; }
+.login-screen .site-footer { justify-content: flex-end; margin-top: 28px; }
+@media (max-width: 1100px) {
+  .profile-trigger > span + span { display: none; }
+  .login-hero { grid-template-columns: 1.28fr 1fr; gap: 5vw; }
+}
+@media (max-width: 820px) {
+  .login-screen { max-width: 660px; }
+  .login-hero { display: block; padding-top: 22px; }
+  .login-hero .club-photo { min-height: 0; flex: none; aspect-ratio: 1.55; }
+  .login-hero__copy { padding: 22px 0 0; max-width: none; }
+  .login-hero h1 { font-size: 2.125rem; margin-bottom: 14px; }
+  .login-actions { margin-top: 25px; }
+  .login-actions > :is(a, button) { min-height: 50px; }
+}
+@media (max-width: 1023px) {
+  .brand { gap: 6px; }
+  .brand .club-mark { width: 40px; }
+  .wordmark { gap: 3px; }
+  .wordmark strong { font-size: 1.5rem; }
+  .wordmark > span { font-size: .5625rem; }
+  .site-header__actions { gap: var(--space-3); }
+  .site-header__actions > .primary-button { padding: 7px 12px; font-size: var(--small); }
+  .profile-trigger { gap: 2px; }
+}
+@media (max-width: 760px) {
+  .site-header { grid-template-columns: auto 1fr; }
+  .site-header__actions { gap: 10px; }
+  .desktop-nav { display: none; }
+  .mobile-nav {
+    display: grid;
+    background: var(--paper);
+    position: fixed;
+    z-index: 12;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: var(--nav);
+    padding-bottom: var(--safe-bottom);
+    border-top: 1px solid var(--edge);
+  }
+  .mobile-nav::after { top: -1px; bottom: auto; }
+  .mobile-nav button { gap: var(--space-1); flex-direction: column; font-size: .8125rem; font-weight: 400; line-height: 1.2; letter-spacing: .045em; }
+  .mobile-nav [aria-current] svg { stroke-width: 2; }
+  .login-header > span { font-size: .875rem; }
+  .site-footer { padding: 16px 0 26px; gap: 6px 12px; }
+  .login-hero figcaption, .login-hero .photo-credit { font-size: .75rem; }
+}
+@media (max-width: 355px) {
+  .site-header__actions > .primary-button { padding-inline: var(--space-2); }
+  .site-header__actions { gap: 6px; }
+  .site-header .profile-trigger > svg { display: none; }
+  .login-hero .club-photo { aspect-ratio: 1.86; }
+}
+@media (max-width: 760px) and (max-height: 690px) {
+  .login-hero { padding-top: 14px; }
+  .login-hero .club-photo { aspect-ratio: 2.25; }
+  .login-hero__copy { padding-top: var(--space-2); }
+  .login-hero h1 { margin-bottom: 6px; }
+  .login-actions { margin-top: 14px; gap: 6px; }
+  .login-actions p { font-size: var(--caption); line-height: 1.64; }
+  .guest-button { margin-top: 6px; }
+}
+
+/* Transient notices use status or alert. The receipt never steals focus. */
+.app-loading { display: grid; place-items: center; place-content: center; gap: var(--space-5); min-height: 100dvh; padding: var(--space-6); text-align: center; color: var(--muted); }
+.app-loading--error h1 { font: 600 var(--section)/1.4 var(--book); color: var(--ink); margin-bottom: var(--space-2); }
+.app-loading--error > svg { color: var(--rust); }
+.load-failure, .legacy-draft-banner, .guide-inline-notice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-3);
+  color: var(--alert);
+  font-size: var(--small);
+  background: var(--wash);
+}
+:is(.load-failure, .guide-inline-notice) button { margin-left: auto; border: 1px solid var(--edge); }
+.guide-inline-notice { position: fixed; z-index: 20; top: var(--header); width: min(94vw, 600px); left: 50%; translate: -50% 0; }
+.toast {
+  display: flex;
+  position: fixed;
+  gap: 14px;
+  align-items: center;
+  z-index: 35;
+  left: 50%;
+  translate: -50% 0;
+  bottom: calc(14px + var(--nav) + var(--safe-bottom));
+  max-width: min(92vw, 570px);
+  width: max-content;
+  padding: 14px 20px;
+  font-size: var(--small);
+  line-height: 1.65;
+  background: var(--forest);
+  color: var(--white);
+  box-shadow: var(--floating);
+  border-radius: var(--radius);
+}
+.toast { pointer-events: none; }
+.toast--error { background: var(--alert); }
+.toast .club-mark { width: 36px; color: var(--paper); --clay: #ed8963; }
+.toast strong { display: block; font: 500 1.125rem/1.5 var(--book); }
+.toast span { font-size: var(--caption); color: var(--ivory); }
+.app-shell:has(.guide-dock, .active-workout-page) .toast { bottom: auto; top: calc(6px + var(--safe-top)); }
+/* Network / update notices stay in the flow, never over navigation or the timer. */
+.pwa-status {
+  /* Share the sticky header's top inset while this notice is in view. */
+  position: relative;
+  z-index: 11;
+  margin-bottom: calc(0px - var(--safe-top));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  flex: none;
+  font-size: var(--small);
+  color: var(--forest);
+  background: var(--soft);
+  padding: calc(2px + var(--safe-top)) var(--right) 2px var(--left);
+}
+.pwa-status--offline { padding-block: calc(7px + var(--safe-top)) 7px; }
+.pwa-status button { flex: none; padding-inline: 6px; }
+.pwa-status button:not([aria-label]) { text-decoration: underline; text-underline-offset: 5px; }
+body:has(dialog[open], .drawer-layer, .stale-workout-layer, .modal-backdrop) :is(.pwa-status, .toast) { display: none; }
+@media (max-width: 760px) {
+  .toast { bottom: calc(10px + var(--nav)); padding: 10px 14px; gap: var(--space-3); }
+  .pwa-status { gap: 7px; font-size: var(--caption); }
+}

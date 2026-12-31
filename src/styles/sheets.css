@@ -1,0 +1,167 @@
+/* Native dialogs own the focus ring, back stack and scroll surface. */
+.training-sheet {
+  --inside: clamp(20px, 3.4vw, 38px);
+  --room: min(90dvh, 1000px);
+  width: min(680px, 94vw);
+  padding: 0;
+  max-width: none;
+  max-height: var(--room);
+  margin: auto;
+  border: 0;
+  border-radius: var(--dialog-radius);
+  color: var(--ink);
+  background: var(--paper);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.training-sheet::backdrop { background: var(--scrim); }
+.training-sheet__surface { display: flex; flex-direction: column; max-height: var(--room); min-height: 0; }
+.training-sheet__header, .training-sheet__footer, .training-sheet__surface > .sheet-meta, .sheet-warning {
+  padding-inline: var(--inside);
+  flex: none;
+}
+.training-sheet__header { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding-block: 15px 12px; border-bottom: 1px solid var(--rule); }
+.training-sheet__header h2 { font-size: 1.5rem; }
+.training-sheet__header button { padding: 0; margin-right: -10px; }
+.sheet-meta { padding-block: var(--space-3); line-height: 1.55; font-size: var(--small); color: var(--muted); }
+.sheet-warning { color: var(--rust); font-size: var(--small); background: var(--wash); }
+.sheet-empty { padding: 24px 0; text-align: center; color: var(--muted); }
+.training-sheet__body, .diagram-reading, .custom-exercise-dialog {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 20px var(--inside) calc(25px + var(--safe-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding: 22px 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
+}
+.training-sheet__footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: 13px max(13px, var(--safe-bottom));
+  border-top: 1px solid var(--edge);
+  background: var(--paper);
+}
+.training-sheet__footer > .primary-button { flex: 1; min-height: 49px; }
+.training-sheet__footer > :only-child { flex: 1; }
+.movement-guide-sheet { width: min(95vw, 770px); }
+.movement-guide-sheet .training-sheet__header { padding-bottom: 0; border: 0; }
+.movement-guide-sheet .training-sheet__surface > .sheet-meta { padding-block: 0 6px; font-size: var(--caption); }
+.guide-media-tabs { display: flex; align-items: center; gap: var(--space-6); padding-inline: var(--inside); border-bottom: 1px solid var(--rule); }
+.guide-media-tabs button { padding: 0 2px; border-radius: 0; flex-shrink: 0; color: var(--muted); }
+.movement-guide-sheet .training-sheet__body { padding-top: var(--space-3); }
+.movement-guide-sheet .exercise-infographic__heading { padding: 0; border: 0; }
+.movement-guide-sheet .exercise-infographic__heading strong { display: none; }
+.movement-guide-sheet .exercise-infographic__heading span { font-size: .75rem; }
+.movement-guide-sheet .exercise-infographic { margin-bottom: var(--space-1); }
+.movement-guide-sheet .exercise-video__frame--portrait { width: min(100%, 38dvh, calc((var(--room) - 244px) * .5625)); min-width: min(200px, 100%); }
+.sheet-instructions { max-width: 38em; margin-inline: auto; }
+.sheet-instructions h3 { margin-top: var(--space-5); }
+.sheet-instructions a { display: flex; font-size: var(--small); }
+.sheet-instructions > p { margin: 8px 0; }
+.diagram-viewer { --room: 100dvh; width: 100%; border-radius: 0; }
+.diagram-viewer .training-sheet__surface { height: var(--room); }
+.diagram-viewer :is(.training-sheet__header, .guide-media-tabs) { padding-inline: max(var(--inside), (100vw - 1120px) / 2); }
+.diagram-viewer .training-sheet__header { padding-top: calc(9px + var(--safe-top)); padding-bottom: var(--space-1); }
+.diagram-viewer__tools { display: flex; gap: var(--space-1); align-items: center; justify-content: center; padding-block: 5px; font-variant-numeric: tabular-nums; }
+.diagram-viewer__tools button { font-size: 1.25rem; line-height: 1; }
+.diagram-viewer__tools button:last-child { font-size: var(--small); }
+.diagram-viewer__stage { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); touch-action: none; overflow: hidden; user-select: none; background: var(--ivory); cursor: grab; }
+.diagram-viewer__stage img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.diagram-viewer__hint { padding: 12px var(--inside) max(12px, var(--safe-bottom)); text-align: center; font-size: var(--caption); color: var(--muted); }
+.diagram-reading { margin-inline: auto; width: min(100%, 690px); }
+.diagram-reading > p { color: var(--muted); margin-bottom: var(--space-3); }
+.diagram-reading ol { padding: 0; list-style: none; }
+.diagram-reading ol li { border-top: 1px solid var(--rule); padding-block: 18px; }
+.diagram-reading li span { font-size: var(--small); color: var(--rust); }
+.diagram-reading ol p { font-size: 1.125rem; }
+.diagram-reading ul { padding: 14px 0 20px 1.25em; }
+@media (max-width: 760px) {
+  .training-sheet {
+    --inside: var(--gutter);
+    --room: calc(100dvh - var(--safe-top) - 14px);
+    width: 100%;
+    margin: auto 0 0;
+    border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
+    translate: 0 var(--pull, 0);
+    transition: translate var(--turn) var(--ease);
+  }
+  .training-sheet.is-pulling { transition: none; }
+  .training-sheet__header { position: relative; padding-block: 14px 6px; touch-action: pan-x; }
+  .training-sheet__header::before { content: ""; position: absolute; inset: 7px auto auto calc(50% - 18px); width: 36px; height: 3px; border-radius: 1px; background: var(--edge); }
+  .training-sheet__header h2 { font-size: 1.375rem; }
+  .training-sheet__footer { gap: 6px; padding-block: 10px max(10px, var(--safe-bottom)); }
+  .training-sheet__footer button { padding-inline: 10px; }
+  .movement-guide-sheet .training-sheet__surface { height: var(--room); }
+  .diagram-viewer { --room: 100dvh; border-radius: 0; }
+  .diagram-viewer .training-sheet__header { padding-top: calc(15px + var(--safe-top)); }
+  .diagram-viewer__hint { font-size: .75rem; }
+}
+@media (max-height: 520px) {
+  .training-sheet { --room: calc(100dvh - var(--safe-top)); }
+  .training-sheet__header { padding-block: 2px; }
+  .training-sheet__header::before { display: none; }
+  .training-sheet__header h2 { font-size: 1.1875rem; }
+  .training-sheet__footer { padding-block: 5px max(5px, var(--safe-bottom)); }
+  .sheet-meta { font-size: .75rem; padding-block: 3px; }
+  .diagram-viewer__hint { display: none; }
+}
+
+/* A plan is a numbered list, with a single primary action in the footer. */
+.workout-plan-sheet { width: min(710px, 100%); }
+.workout-plan-sheet .training-sheet__header { border: 0; padding-bottom: 0; }
+.workout-plan-sheet .sheet-meta { padding-top: 0; }
+.workout-plan-sheet .training-sheet__body { padding-top: 0; }
+.plan-tools, .plan-exercise header, .plan-exercise__actions { display: flex; align-items: center; }
+.plan-tools { justify-content: space-between; gap: var(--space-3); border-top: 1px solid var(--rule); }
+.plan-tools .plan-add { flex: none; padding-inline: 0; white-space: nowrap; }
+.plan-exercise { padding: 15px 0 8px; border-top: 1px solid var(--edge); transition: opacity var(--tap), background-color var(--tap); }
+.plan-exercise.is-dragging { opacity: .55; background: var(--ivory); }
+.plan-exercise.is-drop-target { box-shadow: 0 -2px var(--clay); background: var(--wash); }
+.plan-drag-handle { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; color: var(--muted); margin-left: -12px; }
+.plan-exercise header { gap: 6px; align-items: flex-start; }
+.plan-exercise header > small { min-height: var(--hit); display: flex; align-items: center; white-space: nowrap; }
+.plan-exercise h3 {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: start;
+  flex: 1;
+  min-width: 0;
+  gap: 10px;
+  font-size: 1.25rem;
+  padding-block: max(0px, (var(--hit) - 1.45em) / 2);
+}
+.plan-exercise h3 span { white-space: nowrap; color: var(--rust); font-weight: 450; font-variant-numeric: tabular-nums; }
+.plan-exercise header > button:last-child { padding: 0 2px; flex-shrink: 0; font-size: var(--caption); }
+.plan-exercise .training-context-note { margin: 0 0 10px; }
+.plan-exercise ul { list-style: none; padding: 0; }
+.plan-exercise li { display: grid; grid-template-columns: 55px minmax(0,1fr) 54px; gap: 6px; align-items: baseline; font-variant-numeric: tabular-nums; padding-block: 6px; border-top: 1px solid var(--rule); line-height: 1.65; }
+.plan-exercise li span:first-child, .plan-exercise li span:last-child { color: var(--muted); font-size: var(--caption); }
+.plan-exercise li span:last-child { text-align: right; }
+.plan-exercise li[data-completed=true] span:last-child { color: var(--leaf); font-weight: 500; }
+.plan-exercise li[data-completed=true] span:last-child::before { content: "✓ "; }
+.plan-exercise__actions { gap: 10px; margin-top: var(--space-1); }
+.plan-exercise__actions button { padding-inline: var(--space-1); font-size: var(--small); }
+.plan-exercise__actions button:last-child { margin-left: auto; color: var(--rust); }
+.workout-plan-sheet .training-sheet__body > .plan-add { width: 100%; margin-block: var(--space-3); border: 1px dashed var(--olive); text-decoration: none; }
+.template-save-disclosure { border-top: 1px solid var(--rule); padding-top: 5px; }
+.template-save-panel, .custom-exercise-dialog > div { display: flex; align-items: flex-end; gap: var(--space-3); }
+.template-save-panel button { background: var(--soft); }
+.template-save-panel label, .custom-exercise-dialog label { display: grid; gap: 5px; font-size: var(--small); min-width: 0; flex: 1; }
+.custom-exercise-dialog { display: grid; gap: var(--space-4); }
+.custom-exercise-dialog p, .custom-exercise-dialog ul { color: var(--muted); font-size: var(--small); }
+.template-save-disclosure p { margin-top: 10px; font-size: var(--small); }
+.custom-exercise-dialog [role=alert], .template-save-disclosure [role=alert] { color: var(--alert); }
+@media (max-width: 760px) {
+  .plan-exercise { padding-top: 9px; }
+  .plan-exercise h3 { font-size: 1.125rem; gap: 7px; }
+  .plan-tools small { font-size: var(--caption); }
+  .plan-tools small span { white-space: nowrap; }
+  .plan-exercise li { font-size: .9375rem; grid-template-columns: 48px minmax(0, 1fr) 54px; }
+  .plan-exercise__actions button { font-size: .8125rem; }
+}
+@media (max-width: 440px) and (pointer: coarse) {
+  .plan-tools small span { display: none; }
+}

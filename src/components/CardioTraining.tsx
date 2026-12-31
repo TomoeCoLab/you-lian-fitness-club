@@ -1,3 +1,4 @@
+import { TimeTrack } from "./TimeTrack";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Check, ChevronRight, Pause, PencilLine, Play, RotateCcw, Settings2, SkipBack, SkipForward } from "lucide-react";
 import { clockLabel, durationLabel, displayMetrics, hasMetrics, metricsFromNote, metricsLabel, metricParts, timedRecording, treadmillSummary } from "../lib/cardio";
@@ -110,18 +111,19 @@ export function CardioTraining({ scope, date, items, index, timer, onTimer, onCo
       <span>第 {segments.indexOf(recoverable) + 1} 段提早結束</span>
       <button onClick={() => goBack(recoverable)}>補回剩餘 {clockLabel(recoverable.seconds - recoverable.set.actualSeconds!)}</button>
     </div>}
-    <div className="interval-display">
+    <div className="interval-display" data-running={running} data-resting={resting}>
       <div><span role="status">{timer ? !seconds ? resting ? "休息完成" : "本段時間到" : running ? resting ? "休息中" : "本段剩餘" : "已暫停" : entry.completed ? unfinished ? "本段已完成" : "全部完成 · 實做時間" : "本段時間"}</span>
         <span>{clockLabel(before)} – {clockLabel(before + planned)}</span></div>
-      <strong role="timer">{clockLabel(timer ? seconds : entry.completed ? !unfinished ? done : entry.actualSeconds ?? planned : planned)}</strong>
-      {readings.length > 0 ? <div className="interval-numbers">
+      <strong role="timer" data-long={(timer ? seconds : entry.completed && !unfinished ? done : planned) >= 3600}>{clockLabel(timer ? seconds : entry.completed ? !unfinished ? done : entry.actualSeconds ?? planned : planned)}</strong>
+      <TimeTrack key={"track-" + entry.id + (timer?.kind ?? "")} seconds={timer ? seconds : entry.completed ? 0 : planned} duration={timer?.seconds ?? planned} />
+      {readings.length > 0 ? <div className="interval-numbers" key={entry.id}>
         {readings.map(part => <span key={part.label}>{part.label}<b>{part.value} <small>{part.unit}</small></b></span>)}
       </div> : <span>{entry.completed ? "本段僅記錄時間" : "可在本段設定填寫器材數值"}</span>}
     </div>
     {segments.length > 1 && <div className="interval-chart" role="img" aria-label={segments.map((s, i) => `第 ${i + 1} 段 ${durationLabel(s.seconds)} ${metricsLabel(s.values)}`).join("，")}>
       {segments.map(({ set, values, seconds: duration }) => {
         const height = hasSlope ? Math.abs(values.inclinePercent ?? 0) : duration;
-        return <span key={set.id} data-current={set === entry} style={{ flexGrow: Math.max(.5, duration * segments.length / Math.max(total, 1)) }}>
+        return <span key={set.id} data-done={set.completed} data-current={set === entry} style={{ flexGrow: Math.max(.5, duration * segments.length / Math.max(total, 1)) }}>
           {(segments.length <= 9 || set === entry) && (hasSlope ? values.inclinePercent != null ? values.inclinePercent + "%" : "—" : clockLabel(duration))}
           <i style={{ height: 6 + 40 * height / max }} />
         </span>;

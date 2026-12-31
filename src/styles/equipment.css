@@ -1,0 +1,36 @@
+/* Local gear preferences, plate math and private body weight stay secondary. */
+.gear-control, .plate-calculator, .private-mass { margin-block: 0; font-size: var(--small); border-bottom: 1px solid var(--rule); }
+:is(.gear-control, .plate-calculator, .private-mass) > summary { display: flex; gap: 10px; align-items: center; list-style: none; }
+:is(.gear-control, .plate-calculator, .private-mass) > summary::-webkit-details-marker { display: none; }
+.gear-control summary > span { display: flex; flex: 1; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; }
+.gear-control summary svg:last-child { margin-left: auto; transition: rotate var(--tap); }
+.gear-control[open] summary svg:last-child { rotate: 180deg; }
+.gear-control summary small, .private-mass summary span { color: var(--muted); font-weight: 400; font-size: var(--caption); }
+:is(.plate-calculator, .private-mass) > summary::after { content: "+"; margin-left: auto; font: 400 1.25rem/1 var(--ui); }
+:is(.plate-calculator, .private-mass)[open] > summary::after { content: "−"; }
+:is(.gear-control, .plate-calculator, .private-mass) p { color: var(--muted); font-size: var(--caption); margin-bottom: 14px; }
+:is(.gear-control, .private-mass, .plate-calculator) [role=status]:not(:empty) { color: var(--leaf); padding: 8px 0; }
+.gear-grid, .editor-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin: 9px 0 16px; }
+:is(.gear-grid, .editor-pair) label { display: grid; gap: 5px; font-size: var(--small); align-content: start; }
+:is(.gear-grid, .editor-pair) :is(select, input) { width: 100%; padding-inline: 9px; }
+.plate-sizes, .gear-add { grid-column: 1/-1; }
+.gear-add, .plate-buttons, .plate-tabs { display: flex; align-items: end; gap: var(--space-2); margin-block: var(--space-1); }
+.gear-add label { flex: 1; min-width: 0; }
+.gear-action, .gear-add button, .plate-tabs button[aria-pressed=true] { color: var(--forest); background: var(--soft); }
+.plate-tabs button { flex: 1; }
+.plate-buttons { flex-wrap: wrap; padding-bottom: var(--space-2); }
+.plate-buttons button:last-child { background: var(--forest); color: var(--white); }
+.plate-result { font-size: var(--body); color: var(--forest); border-left: 2px solid var(--clay); padding-left: var(--space-3); margin: 16px 0; }
+.plate-result strong { font-size: 1.125rem; display: block; }
+.plate-counts { display: grid; grid-template-columns: repeat(auto-fill, minmax(146px, 1fr)); gap: var(--space-2); }
+.plate-counts > div { display: flex; align-items: center; justify-content: space-between; font-variant-numeric: tabular-nums; border-block-end: 1px solid var(--rule); }
+.private-mass ul { list-style: none; padding: 0; margin-bottom: var(--space-3); }
+.private-mass li { display: flex; align-items: center; gap: 14px; }
+.private-mass li strong { margin-left: auto; }
+.private-load { padding-top: var(--space-3); }
+.volume-strip { margin-top: 15px; color: var(--forest); font-size: var(--small); }
+@media (max-width: 355px) {
+  .gear-grid, .editor-pair { gap: 10px 6px; }
+  .gear-grid label, .editor-pair label { font-size: var(--caption); }
+  .plate-buttons button { flex: 1; padding-inline: 5px; }
+}

@@ -98,7 +98,7 @@ export function TrainingLibraryDialog({ storageScope, templates, history, overvi
     <div className="modal-backdrop training-library-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <div ref={dialogRef} className="training-library" role="dialog" aria-modal="true" aria-labelledby="training-library-title">
         <header>
-          <div><span className="eyebrow">YOU LIAN / TRAIN SMART</span><h2 id="training-library-title">課表與進度</h2></div>
+          <h2 id="training-library-title">課表與進度</h2>
           <button ref={closeRef} className="icon-button" onClick={onClose} aria-label="關閉課表與進度"><X /></button>
         </header>
         <div className="training-library__tabs" role="tablist">

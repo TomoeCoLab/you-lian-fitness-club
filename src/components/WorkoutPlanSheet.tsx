@@ -28,15 +28,18 @@ export function WorkoutPlanSheet({ workout, stale, onClose, onStart, onGuide, on
   };
   const { drag, handleProps } = usePlanDrag(move);
   return <TrainingSheet title="今日課表" onClose={onClose} className="workout-plan-sheet">
-    <p className="sheet-meta">手機長按把手拖曳排序，電腦直接拖曳。<br />{workout.workoutDate} · {isCardioSequence(workout.items) ? `已完成 ${completed} / ${total} 段` : `${workout.items.length} 個動作 · ${completed} / ${total} 組完成`}</p>
+    <p className="sheet-meta">{workout.workoutDate} · {isCardioSequence(workout.items) ? `已完成 ${completed} / ${total} 段` : `${workout.items.length} 個動作 · ${completed} / ${total} 組完成`}</p>
     {stale ? <p className="sheet-warning">這是前次未完成的訓練。<button onClick={onStale}>處理跨日訓練</button></p> : null}
     <div className="training-sheet__body">
-      <button className="plan-add" disabled={stale} onClick={() => { setRemoved(null); onAi(); }}>請 AI 設計課表</button>
+      <div className="plan-tools">
+        <small>長按把手拖曳排序<span>，或按 Alt ＋ ↑ ↓</span></small>
+        <button className="plan-add" disabled={stale} onClick={() => { setRemoved(null); onAi(); }}>請 AI 設計課表</button>
+      </div>
       {removed ? <button className="plan-add" onClick={() => { onChange(removed); setRemoved(null); }}>復原剛才移除的動作</button> : null}
       {workout.items.length === 0 ? <p className="sheet-empty">還沒有動作，從動作庫或課表加入即可開始。</p> : workout.items.map((item, index) => <section className={`plan-exercise${drag?.from === index ? " is-dragging" : ""}${drag?.to === index ? " is-drop-target" : ""}`} key={itemKey(item)}>
-        <header><button className="plan-drag-handle" disabled={stale} aria-label={`拖曳排序${item.exerciseName}`} {...handleProps(index)}><GripVertical size={20} /></button><h3>{index + 1}. {item.exerciseName}</h3>{exercises.some(exercise => exercise.id === item.exerciseId) ? <button onClick={() => onGuide(item.exerciseId)} aria-label={`查看${item.exerciseName}指引`}><BookOpen size={17} />指引</button> : <small>自訂動作</small>}</header>
+        <header><button className="plan-drag-handle" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" disabled={stale} aria-label={`拖曳排序${item.exerciseName}`} {...handleProps(index)}><GripVertical size={20} /></button><h3><span>{String(index + 1).padStart(2, "0")}</span>{item.exerciseName}</h3>{exercises.some(exercise => exercise.id === item.exerciseId) ? <button onClick={() => onGuide(item.exerciseId)} aria-label={`查看${item.exerciseName}指引`}><BookOpen size={17} />指引</button> : <small>自訂動作</small>}</header>
         <p className="training-context-note">{phaseLabels[item.phase ?? "main"]}{item.note ? ` · ${item.note}` : ""}</p>
-        <ul>{item.entries.map((entry, i) => <li key={entry.id}><span>第 {i + 1} 組</span><span>{describeSet(entry, item.exerciseId, item.note, item.exerciseName)}</span><span>{entry.completed ? "已完成" : "待完成"}</span></li>)}</ul>
+        <ul>{item.entries.map((entry, i) => <li key={entry.id} data-completed={entry.completed}><span>第 {i + 1} 組</span><span>{describeSet(entry, item.exerciseId, item.note, item.exerciseName)}</span><span>{entry.completed ? "已完成" : "待完成"}</span></li>)}</ul>
         <div className="plan-exercise__actions"><button disabled={stale} onClick={() => onStart(itemKey(item))}>前往此動作</button>
           {item.entries.some(e => !e.completed) && <button disabled={stale} onClick={() => { setRemoved(null); onReplace(itemKey(item)); }}><ArrowRightLeft size={16} />替換動作</button>}
           <button disabled={stale} aria-label={`移除${item.exerciseName}`} onClick={() => { setRemoved(workout); onChange({ ...workout, items: workout.items.filter(other => itemKey(other) !== itemKey(item)), updatedAt: new Date().toISOString() }); }}><Trash2 size={17} /></button></div>

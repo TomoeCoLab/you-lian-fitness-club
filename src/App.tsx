@@ -1,12 +1,14 @@
 import { completedExercises, workoutTitle } from "./lib/recordDisplay";
-import { CalendarDays, Check, ChevronDown, CircleAlert, Dumbbell, LogOut, NotebookTabs, TabletSmartphone, Users, X, ChartNoAxesColumn } from "lucide-react";
+import { Check, CircleAlert, Plus, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ApiError, api } from "./lib/api";
 import { dateFromKey, dateKey, monthKey, shiftMonth, todayKey } from "./lib/date";
 import type { AppConfig, Checkin, CheckinDraft, CustomExercise, ReactionKind, User, WorkoutTemplate, WorkoutTemplateItem } from "./types";
 import { ActivityRail } from "./components/ActivityRail";
-import { Avatar } from "./components/Avatar";
-import { Brand } from "./components/Brand";
+import { ProfileMenu } from "./components/ProfileMenu";
+import { Credit } from "./components/ClubPhoto";
+import { Navigation, type View } from "./components/Navigation";
+import { Brand, ClubMark } from "./components/Brand";
 import { Calendar } from "./components/Calendar";
 import { CheckinDrawer } from "./components/CheckinDrawer";
 import { FriendFeed } from "./components/FriendFeed";
@@ -35,7 +37,6 @@ import { addTemplate, itemKey, remainingWorkout, unfinishedMovement } from "./li
 import { loadCustomExercises, saveCustomExercise } from "./lib/customExerciseStore";
 import type { ProgressOverview, WorkoutDraft } from "./types";
 
-type View = "calendar" | "activity" | "guide";
 type Session = { kind: "discord" | "guest"; user: User };
 
 function viewFromHash(): View {
@@ -58,8 +59,8 @@ function App() {
   const photoDrafts = useRef(new Map<string, File>());
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [view, setView] = useState<View>(() => viewFromHash());
-  const [toast, setToast] = useState<{ message: string; error: boolean } | null>(null);
-  const notify = useCallback((message: string, error = false) => setToast({ message, error }), []);
+  const [toast, setToast] = useState<{ message: string; error: boolean; date?: string } | null>(null);
+  const notify = useCallback((message: string, error = false, date?: string) => setToast({ message, error, date }), []);
   const [today, setToday] = useState(todayKey);
   const [launch, setLaunch] = useState<string>();
   const [progressOpen, setProgressOpen] = useState(false);
@@ -70,7 +71,7 @@ function App() {
   const currentView = useRef(view);
   useEffect(() => {
     if (!toast) return;
-    const delay = window.setTimeout(() => setToast(null), toast.error ? 5800 : 3200);
+    const delay = window.setTimeout(() => setToast(null), toast.error || toast.date ? 5800 : 3200);
     return () => window.clearTimeout(delay);
   }, [toast]);
 
@@ -90,7 +91,6 @@ function App() {
   const [drawerPrefill, setDrawerPrefill] = useState<CheckinDraft | null>(null);
   const [checkoutFromWorkout, setCheckoutFromWorkout] = useState(false);
   const [staleWorkoutOpen, setStaleWorkoutOpen] = useState(false);
-  const [profileOpen, setProfileOpen] = useState(false);
   const [guideVersion, setGuideVersion] = useState(0);
   const [dataOpen, setDataOpen] = useState(false);
   const closeData = useCallback(() => setDataOpen(false), []);
@@ -99,7 +99,6 @@ function App() {
   const [progressHistory, setProgressHistory] = useState<Checkin[]>([]);
   const [progressOverview, setProgressOverview] = useState<ProgressOverview | null>(null);
   const [guideDataLoading, setGuideDataLoading] = useState(false);
-  const profileRef = useRef<HTMLDivElement>(null);
   const calendarRequest = useRef(0);
   const guideRequest = useRef(0);
   const activateSession = (next: Session) => {
@@ -158,24 +157,8 @@ function App() {
     return () => window.removeEventListener("scroll", savePosition);
   }, [view, session, loading, launch]);
 
-  useEffect(() => {
-    if (!profileOpen) return;
-    const closeOnOutside = (event: PointerEvent) => {
-      if (event.target instanceof Node && !profileRef.current?.contains(event.target)) setProfileOpen(false);
-    };
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setProfileOpen(false);
-    };
-    document.addEventListener("pointerdown", closeOnOutside);
-    document.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.removeEventListener("pointerdown", closeOnOutside);
-      document.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [profileOpen]);
-
   const navigate = (next: View, action?: string) => {
-    setProfileOpen(false);
+    if (toast?.date) setToast(null);
     if (currentView.current !== next) scrollPositions.current[currentView.current] = window.scrollY;
     setLaunch(action);
     setView(next);
@@ -245,6 +228,12 @@ function App() {
   useEffect(() => () => revokeGuestPhotoUrls(checkins.filter(c => c.photoUrl && !checkinsRef.current.some(next => next.photoUrl === c.photoUrl))), [checkins]);
   const user = session?.user ?? null;
   const localOnly = session?.kind === "guest";
+
+  const sessionsToday = useMemo(() => {
+    const source = !calendarError && !calendarLoading && monthKey(month) === today.slice(0, 7)
+      ? checkins : progressHistory;
+    return source.filter(record => record.date === today && record.user.id === user?.id).length;
+  }, [calendarError, calendarLoading, month, today, checkins, progressHistory, user?.id]);
 
   const selectedCheckins = useMemo(
     () => checkins.filter((checkin) => checkin.date === selectedDate),
@@ -335,12 +324,17 @@ function App() {
   };
 
   const selectCalendarDate = (date: string) => {
+    if (toast?.date) setToast(null);
     const selected = dateFromKey(date);
     if (monthKey(selected) !== monthKey(month)) setMonth(new Date(selected.getFullYear(), selected.getMonth(), 1));
     setSelectedDate(date);
-    if (window.matchMedia("(max-width: 700px)").matches) {
-      requestAnimationFrame(() => document.querySelector(".activity-rail")?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
-    }
+    requestAnimationFrame(() => {
+      const rail = document.querySelector(".journal-page .activity-rail");
+      const item = rail?.querySelector(".activity-row, .activity-empty");
+      if (!item || item.getBoundingClientRect().bottom <= window.innerHeight - 76) return;
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      item.scrollIntoView({ behavior: reduced ? "instant" : "smooth", block: "nearest" });
+    });
   };
 
   const save = async (draft: CheckinDraft, photo: File | null) => {
@@ -368,6 +362,7 @@ function App() {
         : result.notificationQueued
         ? "已新增一場訓練，Discord 通知已排入發送。"
         : "已新增一場訓練。Discord 通知尚未設定。",
+      false, result.record.date,
     );
   };
 
@@ -494,12 +489,21 @@ function App() {
 
   const enterGuestMode = () => {
     localStorage.setItem(GUEST_MODE_KEY, "true");
-    setView("calendar");
+    setView(viewFromHash());
     activateSession({ kind: "guest", user: guestUser });
   };
 
-  if (startupError) return <div className="app-loading app-loading--error"><Brand /><X size={28} /><strong>目前無法載入 YOU LIAN</strong><span>請確認網路後再試一次。</span><button className="primary-button" onClick={bootstrap}>重新嘗試</button></div>;
-  if (loading || !config) return <div className="app-loading"><Brand /><span>載入中</span></div>;
+  if (startupError) return (
+    <main className="app-loading app-loading--error">
+      <Brand /><X size={28} aria-hidden="true" />
+      <div role="alert">
+        <h1>目前無法載入 YOU LIAN</h1>
+        <p>請確認網路後再試一次。</p>
+      </div>
+      <button className="primary-button" onClick={bootstrap}>重新嘗試</button>
+    </main>
+  );
+  if (loading || !config) return <main className="app-loading"><Brand /><span role="status">載入中</span></main>;
   if (!user) {
     const authError = new URLSearchParams(window.location.search).get("auth_error");
     return <LoginScreen config={config} authError={authError} onGuest={enterGuestMode} />;
@@ -509,55 +513,48 @@ function App() {
   return (
     <div className="app-shell">
       <header className="site-header">
-        <Brand />
-        <nav aria-label="主要導覽">
-          <button className={view === "calendar" ? "nav-button nav-button--active" : "nav-button"} onClick={() => navigate("calendar")} aria-current={view === "calendar" ? "page" : undefined}>日曆</button>
-          <button className={view === "activity" ? "nav-button nav-button--active" : "nav-button"} onClick={() => navigate("activity")} aria-current={view === "activity" ? "page" : undefined}>{localOnly ? "我的紀錄" : "好友動態"}</button>
-          <button className={view === "guide" ? "nav-button nav-button--active" : "nav-button"} onClick={() => navigate("guide")} aria-current={view === "guide" ? "page" : undefined}>健身指引</button>
-        </nav>
+        <Brand onHome={() => navigate("calendar")} />
+        <Navigation view={view} localOnly={localOnly} onSelect={navigate} />
         <div className="site-header__actions">
-          <button className="primary-button" onClick={openTodayCheckin}>今天有練</button>
-          <div ref={profileRef} className="user-control profile-control">
-            <button className="profile-trigger" onClick={() => setProfileOpen((current) => !current)} aria-expanded={profileOpen} aria-haspopup="menu">
-              <Avatar user={user} /><span>{localOnly ? "訪客 · 本機" : user.displayName}</span><ChevronDown size={16} />
-            </button>
-            {profileOpen ? <div className="profile-menu" role="menu"><div><Avatar user={user} /><span><strong>{localOnly ? "訪客模式" : user.displayName}</strong><small>{localOnly ? "資料只在此瀏覽器" : "Discord 伺服器成員"}</small></span></div><button role="menuitem" onClick={() => { setProfileOpen(false); setDataOpen(true); }}>{localOnly ? "資料備份與通知" : "同步與通知"}</button><button role="menuitem" onClick={() => void logout()}><LogOut size={18} />{localOnly ? "離開訪客模式" : "登出"}</button></div> : null}
-          </div>
+          <button className="primary-button" onClick={openTodayCheckin}><Plus size={17} />今天有練</button>
+          <ProfileMenu user={user} localOnly={localOnly} onManage={() => setDataOpen(true)} onLogout={() => void logout()} />
         </div>
       </header>
       {loadWorkout("unclaimed").items.length > 0 && workout.items.length === 0 ? <button className="legacy-draft-banner" onClick={() => setDataOpen(true)}>找到舊版訓練草稿，請確認身分後恢復</button> : null}
 
       {guideError && <div className="load-failure" role="alert"><CircleAlert size={20} />課表與進度暫時載入失敗。<button onClick={() => void loadGuideData()}>重試</button></div>}
       {view === "calendar" ? (
-        <main>
-          <HeroCarousel />
-          <TodayTraining today={today} storageScope={storageScope} workout={workout} templates={templates} loading={guideDataLoading} failed={guideError}
-            onBegin={beginToday} onGuide={action => navigate("guide", action)} />
-          {calendarError ? calendarFailure : <div className={`workspace${calendarLoading ? " workspace--loading" : ""}`}>
+        <main key="calendar" className="journal-page">
+          <div className="journal-opening">
+            <HeroCarousel />
+            <TodayTraining today={today} sessionsToday={sessionsToday} onShowToday={() => selectCalendarDate(today)}
+              storageScope={storageScope} workout={workout} templates={templates} loading={guideDataLoading} failed={guideError}
+              onBegin={beginToday} onGuide={action => navigate("guide", action)} />
+          </div>
+          {calendarError ? calendarFailure : <div aria-busy={calendarLoading} className={`workspace${calendarLoading ? " workspace--loading" : ""}`}>
             <Calendar
+              userId={user.id}
               month={month}
               checkins={checkins}
               selectedDate={selectedDate}
               onSelectDate={selectCalendarDate}
               onPreviousMonth={() => changeMonth(-1)}
               onNextMonth={() => changeMonth(1)}
-              onToday={goToToday}
+              onToday={() => selectCalendarDate(todayKey())}
             />
-            <ActivityRail date={selectedDate} checkins={selectedCheckins} localOnly={localOnly} onReact={updateReaction} />
+            <ActivityRail key={selectedDate} date={selectedDate} checkins={selectedCheckins} localOnly={localOnly} onReact={updateReaction} />
           </div>}
         </main>
-      ) : view === "activity" ? <main>
-        <div className="activity-progress-link"><button onClick={() => setProgressOpen(true)}><ChartNoAxesColumn size={19} />我的訓練進度</button></div>
-        {calendarError ? calendarFailure : <FriendFeed month={month} checkins={checkins} localOnly={localOnly} onReact={updateReaction} onPreviousMonth={() => changeMonth(-1)} onNextMonth={() => changeMonth(1)} onToday={showCurrentActivityMonth} />}</main> : (
+      ) : view === "activity" ? <main key="activity" className="activity-page">
+        {calendarError ? calendarFailure : <FriendFeed onProgress={() => setProgressOpen(true)} month={month} checkins={checkins} localOnly={localOnly} onReact={updateReaction} onPreviousMonth={() => changeMonth(-1)} onNextMonth={() => changeMonth(1)} onToday={showCurrentActivityMonth} />}</main> : (
         <TrainingGuide position={guidePosition} launch={launch} onStale={() => setStaleWorkoutOpen(true)} dataError={guideError} key={`${storageScope}:${guideVersion}`} storageScope={storageScope} workout={workout} templates={templates} history={progressHistory} overview={progressOverview} dataLoading={guideDataLoading} customExercises={customExercises} onCreateCustomExercise={createCustomExercise} onWorkoutChange={updateWorkout} onCheckout={checkoutWorkout} onSaveTemplate={saveTemplate} onDeleteTemplate={removeTemplate} />
       )}
 
-      <footer className="site-footer">{localOnly ? <TabletSmartphone size={18} /> : <Users size={18} />}<span>{localOnly ? "訪客模式 · 資料只保存在這個瀏覽器" : "只顯示「今天有練」伺服器成員的動態"}</span></footer>
-      <nav className="mobile-nav" aria-label="行動版導覽">
-        <button className={view === "calendar" ? "mobile-nav__button mobile-nav__button--active" : "mobile-nav__button"} onClick={() => navigate("calendar")} aria-current={view === "calendar" ? "page" : undefined}><CalendarDays size={20} /><span>日曆</span></button>
-        <button className={view === "activity" ? "mobile-nav__button mobile-nav__button--active" : "mobile-nav__button"} onClick={() => navigate("activity")} aria-current={view === "activity" ? "page" : undefined}>{localOnly ? <NotebookTabs size={20} /> : <Users size={20} />}<span>{localOnly ? "我的紀錄" : "好友動態"}</span></button>
-        <button className={view === "guide" ? "mobile-nav__button mobile-nav__button--active" : "mobile-nav__button"} onClick={() => navigate("guide")} aria-current={view === "guide" ? "page" : undefined}><Dumbbell size={20} /><span>健身指引</span></button>
-      </nav>
+      <footer className="site-footer">
+        <span>{localOnly ? "訪客模式 · 資料只保存在這個瀏覽器" : "只顯示「今天有練」伺服器成員的動態"}</span>
+        <Credit />
+      </footer>
+      <Navigation mobile view={view} localOnly={localOnly} onSelect={navigate} />
       {drawerOpen ? <CheckinDrawer photoDrafts={photoDrafts.current} storageScope={storageScope} date={selectedDate} prefill={drawerPrefill} onClose={closeDrawer} onSave={save} localOnly={localOnly} onDetailedRequested={openDetailedWorkout} /> : null}
       {dataOpen ? <DataManagementDialog onTemplates={() => { setDataOpen(false); setGuideVersion(v => v + 1); navigate("guide", "custom"); }} localOnly={localOnly} workout={workout} onRestore={draft => { saveWorkout(draft, storageScope); setWorkout(draft); }} onRefresh={() => { setWorkout(loadWorkout(storageScope)); void loadCalendar(month); void loadGuideData(); }} onClose={closeData} /> : null}
       {staleWorkoutOpen ? <StaleWorkoutDialog unit={isCardioSequence(workout.items) ? "段" : "組"} onContinue={continueToday} remaining={workout.items.reduce((sum, item) => sum + item.entries.filter(entry => !entry.completed).length, 0)} date={workout.workoutDate} completedSets={completedWorkoutSets} onFinishPrevious={finishPreviousWorkout} onStartToday={startTodayWorkout} onClose={() => setStaleWorkoutOpen(false)} /> : null}
@@ -565,7 +562,10 @@ function App() {
         <div className="training-sheet__body"><ProgressPanel scope={storageScope} history={progressHistory} overview={progressOverview} loading={guideDataLoading} error={guideError} /></div>
       </TrainingSheet>}
       {toast && <div className={toast.error ? "toast toast--error" : "toast"} role={toast.error ? "alert" : "status"}>
-        {toast.error ? <CircleAlert size={20} /> : <Check size={18} strokeWidth={3} />}{toast.message}
+        {toast.date ? <>
+          <ClubMark />
+          <div><strong>{toast.date === today ? "今天也有練" : toast.date + " 訓練已記下"}</strong><span>{toast.message}</span></div>
+        </> : <>{toast.error ? <CircleAlert size={20} /> : <Check size={18} />}{toast.message}</>}
       </div>}
     </div>
   );

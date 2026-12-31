@@ -5,7 +5,7 @@ import { describeExercise, describeSet } from "../lib/recordDisplay";
 import { Check, ChevronLeft, ChevronRight, Clock3, Dumbbell, Flame, BicepsFlexed, X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { formatSelectedDate } from "../lib/date";
+import { formatCheckinTime, formatSelectedDate } from "../lib/date";
 import { lockAppForModal, trapTabKey } from "../lib/modal";
 import type { Checkin, ReactionKind } from "../types";
 import { Avatar } from "./Avatar";
@@ -21,17 +21,6 @@ const modeLabel = {
   standard: "一般紀錄",
   detailed: "完整訓練",
 } as const;
-
-function parseTimestamp(value: string): Date {
-  return new Date(value.includes("T") ? value : `${value.replace(" ", "T")}Z`);
-}
-
-function formatTime(value: string): string {
-  const timestamp = parseTimestamp(value);
-  return Number.isNaN(timestamp.getTime())
-    ? "已完成"
-    : timestamp.toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false });
-}
 
 function exerciseSummary(checkin: Checkin): string {
   if (checkin.exercises.length === 0) return checkin.workoutType ?? modeLabel[checkin.mode];
@@ -142,7 +131,7 @@ export function ActivityDetailDialog({ sessions, onReact, onClose }: ActivityDet
                 <div className="session-card__content">
                   <header>
                     <div>
-                      <span className="session-card__time"><Clock3 size={14} />{formatTime(session.createdAt)}</span>
+                      <span className="session-card__time"><Clock3 size={14} />{formatCheckinTime(session.createdAt)}</span>
                       <h3>{session.workoutType ?? modeLabel[session.mode]}</h3>
                     </div>
                     <span className="session-card__duration">

@@ -1,23 +1,21 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { MonthHeading, useMonthTurn, type MonthPaging } from "./MonthHeading";
 import { useMemo } from "react";
 import type { Checkin } from "../types";
-import { calendarDays, formatMonth, todayKey } from "../lib/date";
+import { calendarDays, dateFromKey, formatMonth, monthKey, todayKey } from "../lib/date";
 import { Avatar } from "./Avatar";
 
-type CalendarProps = {
-  month: Date;
+type CalendarProps = MonthPaging & {
+  userId: string;
   checkins: Checkin[];
   selectedDate: string;
   onSelectDate: (date: string) => void;
-  onPreviousMonth: () => void;
-  onNextMonth: () => void;
-  onToday: () => void;
 };
 
 const weekdays = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"];
 
 export function Calendar({
   month,
+  userId,
   checkins,
   selectedDate,
   onSelectDate,
@@ -38,40 +36,38 @@ export function Calendar({
   }, [checkins]);
 
   const today = todayKey();
+  const page = useMonthTurn(month);
+  const trainingDays = [...byDate.entries()].filter(([key, day]) => key.startsWith(monthKey(month)) && day.has(userId)).length;
   return (
     <section className="calendar" aria-label={formatMonth(month)}>
-      <header className="calendar__header">
-        <h2>{formatMonth(month)}</h2>
-        <div className="calendar__controls">
-          <button className="icon-button" onClick={onPreviousMonth} aria-label="上個月">
-            <ChevronLeft size={20} strokeWidth={2.2} />
-          </button>
-          <button className="icon-button" onClick={onNextMonth} aria-label="下個月">
-            <ChevronRight size={20} strokeWidth={2.2} />
-          </button>
-          <button className="soft-button" onClick={onToday}>今天</button>
-        </div>
-      </header>
+      <MonthHeading {...{ month, onPreviousMonth, onNextMonth, onToday }} />
       <div className="calendar__weekdays" aria-hidden="true">
         {weekdays.map((weekday) => <span key={weekday}>{weekday}</span>)}
       </div>
-      <div className="calendar__grid">
+      <div className="calendar__grid" ref={page}>
         {calendarDays(month).map((day) => {
           const dayUsers = [...(byDate.get(day.key)?.values() ?? [])];
           const sessionCount = dayUsers.reduce((total, sessions) => total + sessions.length, 0);
           const selected = day.key === selectedDate;
+          const dayLabel = `${formatMonth(dateFromKey(day.key))} ${day.dayNumber} 日`;
+          const trained = byDate.get(day.key)?.has(userId);
           return (
             <button
               className={`calendar-day${selected ? " calendar-day--selected" : ""}${day.inMonth ? "" : " calendar-day--muted"}`}
               key={day.key}
               onClick={() => onSelectDate(day.key)}
-              aria-label={`${day.key}，${dayUsers.length} 人、${sessionCount} 場訓練`}
+              aria-label={`${dayLabel}，${dayUsers.length} 人、${sessionCount} 場訓練${trained ? "，你有練" : ""}`}
               aria-current={day.key === today ? "date" : undefined}
               aria-pressed={selected}
             >
-              <span className="calendar-day__number">{day.dayNumber}</span>
+              <span className="calendar-day__number">
+                {day.dayNumber}
+                {trained && <svg className="day-stamp" viewBox="0 0 44 40" aria-hidden="true" fill="none">
+                  <path pathLength="1" d="M31 4C18 1 1 13 3 26s30 14 37-5C44 9 33 1 22 5" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
+                </svg>}
+              </span>
               {dayUsers.length > 0 ? (
-                <span className="calendar-day__avatars">
+                <span className="calendar-day__avatars" aria-hidden="true">
                   {dayUsers.slice(0, 3).map((sessions) => (
                     <span className="calendar-day__person" key={sessions[0].user.id}>
                       <Avatar user={sessions[0].user} size="sm" />
@@ -86,6 +82,10 @@ export function Calendar({
           );
         })}
       </div>
+      <p className="calendar-foot">
+        <span>{trainingDays ? <>這個月練了 <b>{trainingDays}</b> 天</> : "圈起來的日期是你的訓練日"}</span>
+        <span>點日期看紀錄</span>
+      </p>
     </section>
   );
 }
