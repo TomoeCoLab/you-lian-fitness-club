@@ -156,3 +156,26 @@ test("the journal counts sessions and training days separately and makes today's
   await expect(button(page, "開始訓練")).toBeVisible();
   await expect(page.locator(".today-training")).toContainText("原地踏步");
 });
+
+test("native file pickers only accept taps inside the visible photo and import controls", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await guest(page, 320, 640);
+  const checkPicker = async (selector: string) => {
+    const label = page.locator(selector);
+    await label.scrollIntoViewIfNeeded();
+    await expect.poll(() => label.evaluate(node => {
+      const { left, right, top, height } = node.getBoundingClientRect();
+      return [left - 2, left + 3, right - 3, right + 2].map(x =>
+        node.contains(document.elementFromPoint(x, top + height / 2)));
+    })).toEqual([false, true, true, false]);
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), label.click()]);
+    await chooser.setFiles([]);
+  };
+  await page.locator(".profile-trigger").click();
+  await page.getByRole("menuitem", { name: "資料備份與通知" }).click();
+  await checkPicker(".backup-import");
+  await page.keyboard.press("Escape");
+  await button(page, "今天有練").click();
+  await page.getByRole("radio", { name: /一般紀錄/ }).click();
+  await checkPicker(".photo-input");
+});

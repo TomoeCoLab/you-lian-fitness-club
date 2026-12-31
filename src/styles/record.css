@@ -100,7 +100,8 @@ body.modal-open { overflow: hidden; overscroll-behavior: none; }
 .exercise-row__entries { display: grid; gap: var(--space-1); border-top: 1px solid var(--rule); padding-top: 9px; font-variant-numeric: tabular-nums; }
 .exercise-entry-card__note { white-space: pre-line; }
 .add-exercise { border: 1px solid var(--edge); }
-.photo-input, .backup-import { position: relative; display: inline-flex; gap: var(--space-2); align-items: center; justify-content: center; font-size: var(--small); color: var(--forest); padding: 9px 15px; min-height: 46px; cursor: pointer; }
+/* WebKit can hit the native file selector beyond the invisible input's box. */
+.photo-input, .backup-import { position: relative; overflow: clip; display: inline-flex; gap: var(--space-2); align-items: center; justify-content: center; font-size: var(--small); color: var(--forest); padding: 9px 15px; min-height: 46px; cursor: pointer; }
 .photo-input input, .backup-import input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 :is(.photo-input, .backup-import):focus-within { outline: 2px solid var(--rust); outline-offset: 3px; }
 .photo-input { width: 100%; border: 1px dashed var(--olive); border-radius: var(--radius); }
