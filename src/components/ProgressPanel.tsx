@@ -48,7 +48,7 @@ export function ProgressPanel({ history, overview, loading, error }: {
           const point = movement.weeks[i];
           return <tr key={week.start}><th>{shortDate(week.start)} 起</th><td>{point.sets}</td>
             <td>{point.sets ? movement.timed ? durationLabel(point.seconds) : point.reps + " 次" : "—"}</td>
-            {peak && <td>{point.peak ? `${point.peak.kg} kg × ${point.peak.reps}` : "—"}</td>}
+            {peak && <td>{point.peak ? `${movement.assisted && point.peak.kg ? "−" : ""}${point.peak.kg} kg × ${point.peak.reps}` : "—"}</td>}
           </tr>;
         })}</tbody>
       </table>

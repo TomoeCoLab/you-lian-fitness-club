@@ -1,4 +1,4 @@
-import { readCardio } from "./cardio";
+import { readEquipment } from "./equipment";
 import { exercises } from '../data/exercises';
 import { canonicalExerciseId } from './exerciseGuidance';
 import type { BodyPart, CustomExercise, WorkoutItem } from '../types';
@@ -48,7 +48,7 @@ export function parseAiWorkout(text: string, customs: CustomExercise[]): { name:
         const weight = set.weight === undefined || set.weight === null ? null : set.weight;
         if (weight !== null && (typeof weight !== 'number' || !Number.isFinite(weight) || weight < 0 || weight > 1000)) throw new Error(`第 ${setIndex + 1} 組重量需為 0–1000 kg 或 null`);
         if (tracking === 'reps' && set.durationSeconds != null || tracking === 'time' && set.reps != null) throw new Error(`第 ${setIndex + 1} 組計次／計時與動作不符`);
-        const metrics = readCardio(set, tracking === "time");
+        const metrics = readEquipment(set, tracking === "time");
         if (!metrics) throw new Error('只有計時組能填坡度（-100～100%）及速度（0～200 km/h），請使用數字');
         return { ...metrics, id: crypto.randomUUID(), weight, reps: tracking === 'reps' ? integer(set.reps, 1, 1000, `第 ${setIndex + 1} 組次數`) : null, durationSeconds: tracking === 'time' ? integer(set.durationSeconds, 1, 86400, `第 ${setIndex + 1} 組秒數`) : null, completed: false };
       });

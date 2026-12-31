@@ -1,4 +1,4 @@
-import { readCardio } from "../src/lib/cardio";
+import { readEquipment } from "../src/lib/equipment";
 import type { WorkoutTemplateItem, WorkoutTemplateRecord } from "./types";
 
 type TemplateRow = {
@@ -46,7 +46,7 @@ function parseTemplateItem(value: unknown): WorkoutTemplateItem | null {
       const weight = nullableNumber(set.weight, 0, 1000), reps = nullableNumber(set.reps, 1, 1000), durationSeconds = nullableNumber(set.durationSeconds, 1, 86400);
       if (weight === undefined || reps === undefined || durationSeconds === undefined ||
         (tracking === "reps" && (reps === null || !Number.isInteger(reps))) || (tracking === "time" && (durationSeconds === null || !Number.isInteger(durationSeconds)))) return null;
-      const metrics = readCardio(set, tracking === "time");
+      const metrics = readEquipment(set, tracking === "time");
       if (!metrics) return null;
       entries.push({ ...metrics, weight, reps: tracking === "reps" ? reps : null, durationSeconds: tracking === "time" ? durationSeconds : null });
     }

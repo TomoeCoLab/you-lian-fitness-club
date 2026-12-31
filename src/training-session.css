@@ -176,3 +176,19 @@
   .training-dock-row, .training-countdown { padding-block: 5px; min-height: 54px; }
   .training-dock-row button { min-height: 44px; }
 }
+
+/* Keep the main control in the same place when the clock changes state. */
+.interval-actions { display: grid; grid-template-columns: minmax(60px, 1fr) minmax(125px, 2.2fr) minmax(60px, 1fr); }
+.interval-actions > button { touch-action: manipulation; border-radius: 100px; }
+.interval-actions .interval-step { display: grid; justify-items: center; gap: 2px; border: 0; padding: 5px 2px; font-size: 13px; }
+.interval-actions .interval-step svg { width: 22px; height: 22px; }
+.interval-confirm { grid-column: 1/-1; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; font-size: 14px; gap: 4px; }
+.interval-confirm span { margin-right: auto; }
+.interval-confirm button { min-height: 44px; font-size: 14px; font-weight: 700; padding-inline: 8px; border: none; background: white; color: var(--ink); }
+.interval-confirm button:last-child { border: 1px solid; border-radius: 30px; }
+.interval-session:has(.interval-confirm) { padding-bottom: calc(185px + var(--safe-bottom)); }
+.timer-options { display: flex; flex-wrap: wrap; gap: 6px 22px; border-block: 1px solid var(--line); }
+.timer-options label { min-height: 48px; display: flex; gap: 8px; align-items: center; cursor: pointer; font-weight: 650; font-size: 14px; }
+.timer-options input { width: 20px; height: 20px; margin: 0; accent-color: var(--ink); }
+.timer-message, .interval-estimate { margin-block: 8px; color: var(--muted); font-size: 14px; line-height: 1.6; }
+.interval-estimate { color: var(--ink); font-weight: 700; }

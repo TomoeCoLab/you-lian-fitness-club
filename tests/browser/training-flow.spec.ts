@@ -75,18 +75,16 @@ test("AI preview keeps errors above the footer, saves the six intervals without 
   expect(state.items.map(m => m.note)).toEqual(intervals.items.map(m => m.note));
   expect((await loadTemplates(page))[0].items[0].entries![0].speedKmh).toBeUndefined();
   await button(page, "開始第 1 段").click();
-  await page.clock.fastForward(300100);
-  await expect(page.locator(".interval-display")).toContainText("本段時間到");
-  await expect(button(page, "繼續")).toHaveCount(0);
   await page.evaluate(() => window.scrollTo(0, 1000));
-  await button(page, "完成並換段").click();
+  await page.clock.fastForward(300100);
+  await expect(button(page, "開始第 2 段")).toHaveCount(0);
   await expect(page.locator(".interval-title")).toContainText("第 2 / 6 段");
   await expect(page.locator(".interval-title")).toBeInViewport();
   await expect(page.locator(".interval-numbers")).toContainText("5 %");
   await expect(page.locator(".interval-next")).toContainText("坡度 8%");
   await expect(page.locator(".training-countdown")).toHaveCount(0);
   await expect(page.getByRole("timer")).toHaveText("05:00");
-  await button(page, "開始第 2 段").click();
+  await page.clock.fastForward(1500);
   await button(page, "暫停").click();
   const remaining = await page.getByRole("timer").textContent();
   await page.reload({ waitUntil: "domcontentloaded" });
@@ -97,9 +95,9 @@ test("AI preview keeps errors above the footer, saves the six intervals without 
   await expect(page.getByRole("timer")).toHaveText(remaining!);
   await button(page, "繼續").click();
   for (let i = 2; i <= 6; i++) {
-    if (i !== 2) await button(page, `開始第 ${i} 段`).click();
+    await expect(page.locator(".interval-title")).toContainText("第 " + i + " / 6 段");
     await page.clock.fastForward(i === 4 ? 600000 : 300000);
-    await button(page, i === 6 ? "完成此段" : "完成並換段").click();
+    if (i === 6) await expect(page.locator(".interval-estimate")).toContainText("估算 2.29 km · 爬升 140 m · 配速 15:16 /km");
   }
   await button(page, "儲存並打卡").click();
   await expect(page.locator(".exercise-entry-card")).toHaveCount(6);
@@ -165,7 +163,8 @@ test("copy, edit one stage, apply twice, protect completed sets and start a sche
   expect((await loadWorkout(page))?.items ?? []).toHaveLength(0);
   await button(page, "開始訓練").click();
   await button(page, "開始第 1 段").click();
-  await button(page, "完成並換段").click();
+  await button(page, "下一段").click();
+  await button(page, "確認提早結束").click();
   await button(page, "動作庫").click();
   await button(page, "今日課表 · 6").click();
   await button(page.locator(".workout-plan-sheet"), "移除跑步機").nth(2).click();
@@ -285,4 +284,39 @@ test("resume preserves the paused rest after a movement, partial checkout restar
   await button(page, "開始訓練").click();
   await expect(page.locator(".active-workout-title h1")).toHaveText("椅子坐站");
   expect((await loadWorkout(page))?.trainingStartedAt).toBeTruthy();
+});
+
+test("one tap starts, a second tap cannot skip, previous restores real time, and manual mode waits at zero", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-26T02:00:00Z") });
+  await guest(page, 360, 740);
+  await button(page, "健身指引").click();
+  const ai = await preview(page, { ...intervals, items: intervals.items.slice(0, 3) });
+  await button(ai, "加入今日課表").click();
+  await button(page.locator(".workout-plan-sheet"), "開始訓練").click();
+  await expect(page.getByLabel("自動換段")).toBeChecked();
+  await button(page, "開始第 1 段").dblclick();
+  await expect(button(page, "暫停")).toBeVisible();
+  await page.clock.fastForward(32000);
+  await button(page, "下一段").click();
+  await expect(page.locator(".interval-confirm")).toBeInViewport();
+  await button(page, "確認提早結束").click();
+  await expect(page.locator(".interval-title")).toContainText("第 2 / 3 段");
+  await page.clock.fastForward(1500);
+  await button(page, "上一段").click();
+  await expect(page.locator(".interval-title")).toContainText("第 1 / 3 段");
+  await expect(page.getByRole("timer")).toHaveText(/04:2[5-8]/);
+  expect((await loadWorkout(page))!.items[0].entries[0].completed).toBe(false);
+  await page.getByLabel("自動換段").uncheck();
+  await page.clock.fastForward(301000);
+  await expect(page.locator(".interval-display")).toContainText("本段時間到");
+  await button(page, "完成並換段").click();
+  await page.clock.fastForward(1000);
+  await button(page, "開始第 2 段").click();
+  await page.getByLabel("自動換段").check();
+  await page.clock.fastForward(601000);
+  await expect(button(page, "儲存並打卡")).toBeVisible();
+  await expect(page.locator(".checkin-drawer")).toHaveCount(0);
+  expect((await loadWorkout(page))!.items.every(m => m.entries[0].completed && !m.entries[0].speedKmh)).toBe(true);
+  await button(page, "儲存並打卡").click();
+  await expect(page.locator(".exercise-entry-card").last().locator(".exercise-row__entries")).toContainText("坡度 8% · 速度 4.0 km/h");
 });

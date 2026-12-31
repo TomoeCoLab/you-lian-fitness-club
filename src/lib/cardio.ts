@@ -1,4 +1,4 @@
-import type { CardioMetrics, SetDose, WorkoutItem, WorkoutTemplateItem } from "../types";
+import type { CardioMetrics, Exercise, SetDose, WorkoutItem, WorkoutTemplateItem } from "../types";
 
 // Optional per-set fields keep v1 JSON and existing templates backwards compatible.
 export function readCardio(value: Record<string, unknown>, timed: boolean): CardioMetrics | null {
@@ -41,7 +41,39 @@ export function metricsLabel(value: CardioMetrics) {
 }
 
 export function displayMetrics(entry: CardioMetrics, note?: string): CardioMetrics {
-  return hasMetrics(entry) ? entry : metricsFromNote(note);
+  const inferred = metricsFromNote(note);
+  const result = { ...inferred, ...entry };
+  if (entry.inclinePercent == null && inferred.inclinePercent != null) result.inclinePercent = inferred.inclinePercent;
+  if (entry.speedKmh == null && inferred.speedKmh != null) result.speedKmh = inferred.speedKmh;
+  return result;
+}
+
+export function treadmillSummary(exercises: Pick<Exercise, "name" | "note" | "entries">[]) {
+  let meters = 0, climb = 0, seconds = 0, known = 0, slopes = 0, total = 0;
+  for (const exercise of exercises) {
+    if (!/跑步機|跑步机|treadmill/i.test(exercise.name)) continue;
+    for (const entry of exercise.entries ?? []) {
+      if (!entry.completed || !entry.durationSeconds) continue;
+      total++;
+      const { speedKmh, inclinePercent } = displayMetrics(entry, exercise.note);
+      if (speedKmh == null) continue;
+      const time = entry.actualSeconds ?? entry.durationSeconds;
+      const distance = speedKmh * time / 3.6;
+      meters += distance;
+      seconds += time;
+      known++;
+      if (inclinePercent != null) {
+        climb += distance * Math.max(0, inclinePercent) / 100;
+        slopes++;
+      }
+    }
+  }
+  if (!known) return "";
+  return [
+    "估算 " + (meters / 1000).toFixed(2) + " km" + (known < total ? "（" + known + "/" + total + " 段）" : ""),
+    slopes > 0 && "爬升 " + Math.round(climb) + " m" + (slopes < known ? "（部分）" : ""),
+    meters > 0 && "配速 " + clockLabel(Math.round(seconds * 1000 / meters)) + " /km",
+  ].filter(Boolean).join(" · ");
 }
 
 export function isCardio(item: Pick<WorkoutItem, "tracking" | "exerciseName" | "entries" | "note">) {

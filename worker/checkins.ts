@@ -1,6 +1,6 @@
 import { fourWeeks, startOfReport } from "../src/lib/fourWeeks";
 import { todayKey } from "../src/lib/date";
-import { readCardio } from "../src/lib/cardio";
+import { readEquipment } from "../src/lib/equipment";
 import type { CheckinInput, CheckinMode, CheckinRecord, Exercise, ExerciseSetEntry, ReactionKind, ReactionSummary, SessionUser } from "./types";
 
 type CheckinRow = {
@@ -69,9 +69,13 @@ function parseExerciseEntry(value: unknown): ExerciseSetEntry | null {
   const durationSeconds = nullableInteger(item.durationSeconds, 1, 86400);
   if (!id || weight === undefined || reps === undefined || durationSeconds === undefined || typeof item.completed !== "boolean") return null;
   if (reps === null && durationSeconds === null) return null;
-  const metrics = readCardio(item, durationSeconds != null);
+  const metrics = readEquipment(item, durationSeconds != null);
   if (!metrics) return null;
-  return { id, weight, reps, durationSeconds, completed: item.completed, ...metrics };
+  const planned = item.plannedSeconds;
+  if (planned != null && (!durationSeconds || !item.completed || typeof planned !== "number" ||
+    !Number.isInteger(planned) || planned <= durationSeconds || planned > 86400)) return null;
+  return { id, weight, reps, durationSeconds, completed: item.completed, ...metrics,
+    ...(planned != null ? { plannedSeconds: planned } : {}) };
 }
 
 function parseExercise(value: unknown): Exercise | null {

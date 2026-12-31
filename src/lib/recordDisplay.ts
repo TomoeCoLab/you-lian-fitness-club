@@ -1,36 +1,37 @@
-import { exercises } from "../data/exercises";
+import { loadLabel } from "./equipment";
+export { equipmentFor } from "./equipment";
 import type { Exercise, SetDose, WorkoutItem } from "../types";
-import { canonicalExerciseId } from "./exerciseGuidance";
-import { durationLabel, metricsLabel, singlePlanName } from "./cardio";
-import { weightLabel } from "./weightLabel";
 
-const equipmentById = new Map(exercises.map(exercise => [exercise.id, exercise.equipment]));
-export function equipmentFor(id?: string) {
-  return id ? equipmentById.get(canonicalExerciseId(id)) : undefined;
-}
+import { displayMetrics, durationLabel, metricsLabel, singlePlanName } from "./cardio";
 
-export function describeSet(entry: SetDose, exerciseId?: string): string {
+
+export function describeSet(entry: SetDose & { actualSeconds?: number; plannedSeconds?: number }, exerciseId?: string, note?: string, name?: string): string {
   if (entry.durationSeconds != null) {
-    return [durationLabel(entry.durationSeconds), metricsLabel(entry), entry.weight != null && `${entry.weight} kg`].filter(Boolean).join(" · ");
+    return [durationLabel(entry.actualSeconds ?? entry.durationSeconds),
+      (entry.actualSeconds || entry.plannedSeconds) && "原訂 " + durationLabel(entry.plannedSeconds ?? entry.durationSeconds),
+      metricsLabel(displayMetrics(entry, note)), entry.weight != null && `${entry.weight} kg`].filter(Boolean).join(" · ");
   }
-  return `${weightLabel(entry.weight, equipmentFor(exerciseId))} × ${entry.reps ?? "—"} 次`;
+  return `${loadLabel(entry, exerciseId, name)} × ${entry.reps ?? "—"} 次`;
 }
 
 export function describeExercise(exercise: Exercise) {
   const sets = exercise.entries?.filter(entry => entry.completed);
-  if (!sets) return `${exercise.sets} 組 · ${weightLabel(exercise.weight, equipmentFor(exercise.exerciseId))} × ${exercise.reps} 次`;
+  if (!sets) return `${exercise.sets} 組 · ${loadLabel(exercise, exercise.exerciseId, exercise.name)} × ${exercise.reps} 次`;
   if (!sets.length) return "尚未完成";
   const seconds = sets.reduce((sum, set) => sum + (set.durationSeconds ?? 0), 0);
   const reps = sets.reduce((sum, set) => sum + (set.reps ?? 0), 0);
-  if (!seconds && sets.every(set => set.reps === sets[0].reps && set.weight === sets[0].weight)) {
-    return `${sets.length} 組 · ${describeSet(sets[0], exercise.exerciseId)}`;
+  if (!seconds && sets.every(set => describeSet(set, exercise.exerciseId, exercise.note, exercise.name) === describeSet(sets[0], exercise.exerciseId, exercise.note, exercise.name))) {
+    return `${sets.length} 組 · ${describeSet(sets[0], exercise.exerciseId, exercise.note, exercise.name)}`;
   }
   return [`${sets.length} 組`, reps && `共 ${reps} 次`, seconds && `共 ${durationLabel(seconds)}`].filter(Boolean).join(" · ");
 }
 
 export function completedExercises(items: WorkoutItem[]): Exercise[] {
   return items.flatMap(item => {
-    const entries = item.entries.filter(entry => entry.completed);
+    const entries = item.entries.filter(entry => entry.completed).map(({ actualSeconds, ...entry }) =>
+      actualSeconds && entry.durationSeconds && actualSeconds < entry.durationSeconds
+        ? { ...entry, durationSeconds: actualSeconds, plannedSeconds: entry.durationSeconds }
+        : entry);
     if (!entries.length) return [];
     const last = entries[entries.length - 1];
     return [{

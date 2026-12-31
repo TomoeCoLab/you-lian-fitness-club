@@ -1,4 +1,4 @@
-import { readCardio } from "./cardio";
+import { readEquipment } from "./equipment";
 
 type Data = Record<string, unknown>;
 const record = (value: unknown): value is Data => !!value && typeof value === "object" && !Array.isArray(value);
@@ -17,11 +17,15 @@ function validDose(value: Data) {
   return (value.weight === null || number(value.weight, 1000))
     && (value.reps === null || count(value.reps, 1000, 0))
     && (value.durationSeconds === null || count(value.durationSeconds, 86400, 0))
-    && !!readCardio(value, value.durationSeconds != null);
+    && !!readEquipment(value, value.durationSeconds != null);
 }
 
 export function validBackupEntry(value: unknown): value is Data & { id: string } {
-  return record(value) && required(value.id, 80) && validDose(value) && typeof value.completed === "boolean";
+  return record(value) && required(value.id, 80) && validDose(value) && typeof value.completed === "boolean"
+    && (value.actualSeconds === undefined || (value.completed && typeof value.durationSeconds === "number" &&
+      count(value.actualSeconds, value.durationSeconds - 1)))
+    && (value.plannedSeconds === undefined || (value.completed && typeof value.durationSeconds === "number" &&
+      count(value.plannedSeconds, 86400, value.durationSeconds + 1)));
 }
 
 export function validBackupExercise(value: unknown): boolean {

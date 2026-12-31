@@ -26,13 +26,7 @@ export type Exercise = {
   entries?: ExerciseSetEntry[];
 };
 
-export type ExerciseSetEntry = import("../src/types").CardioMetrics & {
-  id: string;
-  weight: number | null;
-  reps: number | null;
-  durationSeconds: number | null;
-  completed: boolean;
-};
+export type ExerciseSetEntry = import("../src/types").ExerciseSetEntry;
 
 export type CheckinInput = {
   date: string;

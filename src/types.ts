@@ -21,7 +21,9 @@ export type Exercise = {
 };
 
 export type CardioMetrics = { inclinePercent?: number; speedKmh?: number };
+export type Recording = "weight" | "bodyweight" | "assisted" | "added";
 export type SetDose = CardioMetrics & {
+  recording?: Recording;
   weight: number | null;
   reps: number | null;
   durationSeconds: number | null;
@@ -30,6 +32,10 @@ export type SetDose = CardioMetrics & {
 export type ExerciseSetEntry = SetDose & {
   id: string;
   completed: boolean;
+  /** Only in a running draft. durationSeconds stays the original prescription. */
+  actualSeconds?: number;
+  /** On a saved, shortened interval, durationSeconds is the actual work. */
+  plannedSeconds?: number;
 };
 
 export type BodyPart = "胸" | "背" | "腿" | "肩" | "手臂" | "核心";

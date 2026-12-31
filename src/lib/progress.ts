@@ -1,6 +1,6 @@
 import type { Checkin, GuideExercise } from "../types";
 import { canonicalExerciseId } from "./exerciseGuidance";
-import { weightLabel } from "./weightLabel";
+import { loadLabel, recordingFor } from "./equipment";
 
 export function exerciseHistory(exercise: GuideExercise, checkins: Checkin[]) {
   return [...checkins].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
@@ -44,11 +44,14 @@ export function progressSuggestion(exercise: GuideExercise, checkins: Checkin[])
     return { title: "依今天狀態維持或減量", detail: "計時包含熱身、伸展與核心練習，不會自動要求加秒。舒服幅度、穩定姿勢與自然呼吸優先。", meta: `最近 ${latest.date} · ${latest.sets.length} 組${seconds ? ` · 最長 ${seconds} 秒` : " · 舊紀錄未保存秒數"}` };
   }
   // Weight and repetitions must come from the same completed set.
-  const best = [...latest.sets].sort((a, b) => (b.weight ?? 0) - (a.weight ?? 0) || (b.reps ?? 0) - (a.reps ?? 0))[0];
-  return { title: "先穩定完成，不自動加重", detail: exercise.equipment === "輔助引體機"
+  const mode = recordingFor(latest.sets[0], exercise.id);
+  const comparable = latest.sets.filter(s => recordingFor(s, exercise.id) === mode && s.weight != null);
+  const best = comparable.sort((a, b) => (mode === "assisted" ? -1 : 1) * (b.weight! - a.weight!) ||
+    (b.reps ?? 0) - (a.reps ?? 0))[0] ?? latest.sets[0];
+  return { title: "先穩定完成，不自動加重", detail: mode === "assisted"
     ? "這裡記錄的是輔助重量：輔助越大通常越容易，不以公斤增加代表進步。"
     : "確認所有組都能控制、沒有不適並保留餘力，再依器材最小增量調整；單次最佳組不代表已適合加重。",
-    meta: `最近 ${latest.date} · 實際一組：${weightLabel(best.weight, exercise.equipment)} × ${best.reps ?? "—"} 次` };
+    meta: `最近 ${latest.date} · 實際一組：${loadLabel(best, exercise.id)} × ${best.reps ?? "—"} 次` };
 }
 
 export function progressOverview(checkins: Checkin[]) {

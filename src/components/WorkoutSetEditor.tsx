@@ -2,8 +2,7 @@ import { canCompleteSet } from "../lib/workoutPlan";
 import { useState } from "react";
 import { Check, Trash2 } from "lucide-react";
 import type { ExerciseSetEntry, WorkoutItem } from "../types";
-import { exercises } from "../data/exercises";
-import { weightLabel } from "../lib/weightLabel";
+import { loadLabel, recordingFor } from "../lib/equipment";
 
 export function WorkoutSetEditor({ item, disabled, onChange, onComplete, onRemove, onTimer }: {
   onRemove: (id: string) => void;
@@ -14,11 +13,13 @@ export function WorkoutSetEditor({ item, disabled, onChange, onComplete, onRemov
 }) {
   const [showWeight, setShowWeight] = useState(() => item.entries.some(entry => entry.weight != null));
   const weightVisible = item.tracking !== "time" || showWeight;
-  const weightPlaceholder = weightLabel(null, exercises.find(exercise => exercise.id === item.exerciseId)?.equipment);
+  const assisted = recordingFor(item.entries[0], item.exerciseId, item.exerciseName) === "assisted";
+  const weightPlaceholder = loadLabel({ weight: null, recording: item.entries[0].recording }, item.exerciseId, item.exerciseName);
   const number = (text: string) => text.trim() === "" ? null : Number(text);
   return <section className={`set-editor${weightVisible ? "" : " set-editor--timed"}`} aria-label="全部組數紀錄">
     {item.tracking === "time" ? <button className="text-action" onClick={() => setShowWeight(value => !value)}>{weightVisible ? "收起負重欄" : "需要記錄負重？"}</button> : null}
-    <div className="set-editor__heading"><span>組別</span>{weightVisible ? <span>重量 kg</span> : null}<span>{item.tracking === "time" ? "時間 秒" : "次數"}</span><span>完成</span></div>
+    {assisted && <p>填寫機台的正數，紀錄將顯示為減重。例如 30 代表輔助 −30 kg，數字越大越省力。</p>}
+    <div className="set-editor__heading"><span>組別</span>{weightVisible ? <span>{assisted ? "輔助" : "重量"} kg</span> : null}<span>{item.tracking === "time" ? "時間 秒" : "次數"}</span><span>完成</span></div>
     {item.entries.map((entry, index) => {
       const value = item.tracking === "time" ? entry.durationSeconds : entry.reps;
       const valid = canCompleteSet(item.tracking, entry);

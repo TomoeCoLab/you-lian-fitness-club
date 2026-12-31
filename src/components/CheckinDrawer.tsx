@@ -1,3 +1,4 @@
+import { treadmillSummary } from "../lib/cardio";
 import { useDialogBack } from "../lib/useDialogBack";
 import { phaseLabels } from "../lib/workoutPlan";
 import { describeSet, describeExercise } from "../lib/recordDisplay";
@@ -27,6 +28,7 @@ const options: Array<{ mode: CheckinMode; index: number; title: string; descript
 ];
 
 const emptyExercise: Exercise = { name: "", sets: 3, weight: 0, reps: 10 };
+
 const DRAFT_KEY = "you-lian:checkin-draft:v1";
 
 function readDraft(date: string, prefill: CheckinDraft | null | undefined, storageScope: string): CheckinDraft {
@@ -53,6 +55,7 @@ export function CheckinDrawer({ date, prefill, onClose, onSave, localOnly = fals
   const [duration, setDuration] = useState(initial.durationMinutes?.toString() ?? "");
   const [note, setNote] = useState(initial.note ?? "");
   const [exercises] = useState<Exercise[]>(initial.exercises.length ? initial.exercises : [{ ...emptyExercise }]);
+  const estimate = treadmillSummary(exercises);
   const allEntries = exercises.flatMap(exercise => exercise.entries ?? []);
   const timedMinutes = prefill && allEntries.length && allEntries.every(e => e.completed && e.durationSeconds != null)
     ? Math.round(allEntries.reduce((sum, entry) => sum + (entry.durationSeconds ?? 0), 0) / 60) : 0;
@@ -198,6 +201,7 @@ export function CheckinDrawer({ date, prefill, onClose, onSave, localOnly = fals
 
               {mode === "detailed" ? (
                 <div className="exercise-editor">
+                  {estimate && <p className="interval-estimate">{estimate}</p>}
                   {exercises.map((exercise, index) => (
                     <fieldset className="exercise-entry-card" key={`exercise-${index}`}>
                       <legend>動作 {index + 1} / {exercises.length}</legend>
@@ -208,7 +212,7 @@ export function CheckinDrawer({ date, prefill, onClose, onSave, localOnly = fals
                       </p>}
                       <div className="exercise-row__entries">
                         <strong>{describeExercise(exercise)}</strong>
-                        {exercise.entries?.map((entry, i) => <span key={entry.id}>第 {i + 1} 組　{describeSet(entry, exercise.exerciseId)}</span>)}
+                        {exercise.entries?.map((entry, i) => <span key={entry.id}>第 {i + 1} 組　{describeSet(entry, exercise.exerciseId, exercise.note, exercise.name)}</span>)}
                       </div>
                       {exercise.sessionNote ? <p className="exercise-entry-card__note">本次備註：{exercise.sessionNote}</p> : null}
                     </fieldset>

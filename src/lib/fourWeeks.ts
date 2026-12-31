@@ -1,7 +1,7 @@
 import type { Checkin, Exercise } from "../types";
 import { todayKey } from "./date";
 import { canonicalExerciseId } from "./exerciseGuidance";
-import { equipmentFor } from "./recordDisplay";
+import { recordingFor } from "./equipment";
 
 type Session = Pick<Checkin, "date" | "exercises" | "durationMinutes">;
 export type WeekTotals = { start: string; end: string; days: number; sessions: number; sets: number; minutes: number };
@@ -44,10 +44,11 @@ export function fourWeeks(sessions: Session[], today = todayKey()): FourWeeks {
         ?? Array.from({ length: exercise.sets }, () => ({ weight: exercise.weight, reps: exercise.reps, durationSeconds: null }));
       for (const entry of entries) {
         const timed = entry.durationSeconds != null;
-        const id = movementKey(exercise, timed);
+        const mode = recordingFor(entry, exercise.exerciseId, exercise.name);
+        const id = movementKey(exercise, timed) + (timed ? "" : ":" + mode);
         let movement = movements.get(id);
         if (!movement) {
-          movement = { id, name: exercise.name, timed, assisted: equipmentFor(exercise.exerciseId) === "輔助引體機",
+          movement = { id, name: exercise.name, timed, assisted: mode === "assisted",
             weeks: weeks.map(() => ({ sets: 0, reps: 0, seconds: 0, peak: null })) };
           movements.set(id, movement);
         }

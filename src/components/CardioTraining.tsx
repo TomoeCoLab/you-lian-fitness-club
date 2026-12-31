@@ -1,63 +1,86 @@
-import { useState } from "react";
-import { Check, ChevronRight, Pause, PencilLine, Play, RotateCcw, Settings2 } from "lucide-react";
-import { clockLabel, durationLabel, displayMetrics, hasMetrics, metricsFromNote, metricsLabel, speedLabel } from "../lib/cardio";
-import { itemKey, phaseLabels } from "../lib/workoutPlan";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { Check, ChevronRight, Pause, PencilLine, Play, RotateCcw, Settings2, SkipBack, SkipForward } from "lucide-react";
+import { clockLabel, durationLabel, displayMetrics, hasMetrics, metricsFromNote, metricsLabel, speedLabel, treadmillSummary } from "../lib/cardio";
+import { itemKey, phaseLabels, canCompleteSet } from "../lib/workoutPlan";
+import { todayKey } from "../lib/date";
+import { advanceIntervals, intervalBlock, returnToInterval, type IntervalChange } from "../lib/intervals";
 import { adjustTimer, startTimer, type Countdown } from "../lib/timer";
 import type { ExerciseSetEntry, WorkoutItem } from "../types";
-import { RestTimer, useSeconds } from "./RestTimer";
+import { useSeconds } from "./RestTimer";
+import { useTrainingOption, useWorkoutWakeLock } from "./useWorkoutWakeLock";
 
 type Props = {
+  scope: string; date: string;
   items: WorkoutItem[]; index: number; timer: Countdown | null;
   onTimer: (timer: Countdown | null) => void;
   onCommit: (items: WorkoutItem[], focusKey?: string) => boolean;
   onCheckout: () => void; onReplace: () => void;
 };
 
-export function CardioTraining({ items, index, timer, onTimer, onCommit, onCheckout, onReplace }: Props) {
+export function CardioTraining({ scope, date, items, index, timer, onTimer, onCommit, onCheckout, onReplace }: Props) {
   const item = items[index];
   const entry = item.entries.find(e => e.id === timer?.entryId) ?? item.entries.find(e => !e.completed) ?? item.entries.at(-1)!;
-  const [editing, setEditing] = useState(false);
-  const [notesOpen, setNotesOpen] = useState(!!item.sessionNote);
-  const work = timer?.kind === "work" ? timer : null;
-  const seconds = useSeconds(work);
-  const running = !!work && seconds > 0 && work.pausedRemaining == null;
+  const [editingId, setEditing] = useState("");
+  const [notesId, setNotes] = useState(item.sessionNote ? entry.id : "");
+  const [confirmId, setConfirm] = useState("");
+  const [auto, setAuto] = useTrainingOption(scope, "auto", true);
+  const [keepAwake, setKeepAwake] = useTrainingOption(scope, "screen", false);
+  const editing = editingId === entry.id;
+  const notesOpen = notesId === entry.id;
+  const seconds = useSeconds(timer);
+  const resting = timer?.kind === "rest";
+  const running = !!timer && seconds > 0 && timer.pausedRemaining == null;
+  const wake = useWorkoutWakeLock(keepAwake && running);
+  const confirm = !!timer && !resting && seconds > 0 && confirmId === entry.id;
   const fromNote = metricsFromNote(item.note);
   const inferred = !hasMetrics(entry) && hasMetrics(fromNote);
-  const metrics = inferred ? fromNote : entry;
-  const adjusted = !inferred && hasMetrics(fromNote) && metricsLabel(entry) !== metricsLabel(fromNote);
-  const inBlock = (other?: WorkoutItem) => other?.exerciseId === item.exerciseId && other.tracking === "time";
-  let first = index, end = index + 1;
-  while (first > 0 && inBlock(items[first - 1])) first--;
-  while (inBlock(items[end])) end++;
-  const segments = items.slice(first, end).flatMap(movement => movement.entries.map(set => ({
+  const metrics = displayMetrics(entry, item.note);
+  const adjusted = !inferred && hasMetrics(fromNote) && metricsLabel(metrics) !== metricsLabel(fromNote);
+  const { first, end, segments: block } = intervalBlock(items, index);
+  const segments = block.map(({ movement, set }) => ({
     movement, set, values: displayMetrics(set, movement.note), seconds: set.durationSeconds ?? 0,
-  })));
+  }));
   const position = segments.findIndex(s => s.set === entry);
   const next = segments.slice(position + 1).find(segment => !segment.set.completed);
   const nextMovement = next?.movement ?? items.slice(end).find(movement => movement.entries.some(set => !set.completed));
+  const previous = segments[resting ? position : position - 1];
   const sum = (group: typeof segments) => group.reduce((n, s) => n + s.seconds, 0);
   const before = sum(segments.slice(0, position));
   const total = sum(segments);
-  const done = sum(segments.filter(s => s.set.completed));
+  const done = segments.reduce((n, s) => n + (s.set.completed ? s.set.actualSeconds ?? s.seconds : 0), 0);
+  const estimate = treadmillSummary(items.slice(first, end).map(m => ({ name: m.exerciseName, note: m.note, entries: m.entries })));
   const planned = entry.durationSeconds ?? 0;
   const hasSlope = segments.some(s => s.values.inclinePercent != null);
   const max = Math.max(1, ...segments.map(s => hasSlope ? Math.abs(s.values.inclinePercent ?? 0) : s.seconds));
   const unfinished = items.find(m => m.entries.some(e => !e.completed && e !== entry));
   const fields = (patch: Partial<ExerciseSetEntry>) => items.map(m => m === item
     ? { ...m, entries: item.entries.map(e => e === entry ? { ...e, ...patch } : e) } : m);
-  const jump = (movement: WorkoutItem) => {
-    if (onCommit(items, itemKey(movement))) onTimer(null);
+  const lockedUntil = useRef(0);
+  const apply = (change: IntervalChange | null) => {
+    if (!change || date !== todayKey()) return;
+    if (onCommit(change.items, change.focus)) {
+      lockedUntil.current = Date.now() + 500;
+      setConfirm("");
+      setEditing("");
+      onTimer(change.timer);
+    }
   };
-  const finish = () => {
-    const rest = nextMovement || unfinished ? startTimer(entry, "rest", item.restSeconds) : null;
-    const target = rest ? item : nextMovement ?? unfinished ?? item;
-    if (onCommit(fields({ completed: true }), itemKey(target))) onTimer(rest);
+  const finish = (manual: boolean) => {
+    if (timer) apply(advanceIntervals(items, timer, auto, Date.now(), manual));
   };
-  const ready = planned > 0 && planned <= 86400 && Number.isInteger(planned);
+  const elapsed = useEffectEvent(() => finish(false));
+  useEffect(() => {
+    if (auto && timer && !seconds && timer.pausedRemaining == null) elapsed();
+  }, [auto, timer, seconds]);
+  const toggle = () => {
+    if (Date.now() < lockedUntil.current) return;
+    lockedUntil.current = Date.now() + 450;
+    onTimer(timer ? adjustTimer(timer, "toggle") : startTimer(entry, "work", planned));
+  };
+  const ready = canCompleteSet("time", entry);
   const afterRest = () => {
     const target = nextMovement ?? unfinished;
-    if (target) jump(target);
-    else onTimer(null);
+    if (target && onCommit(items, itemKey(target))) onTimer(null);
   };
   const adopt = () => {
     onCommit(items.map((m, i) => {
@@ -70,9 +93,9 @@ export function CardioTraining({ items, index, timer, onTimer, onCommit, onCheck
     <div className="interval-plan-name">{item.templateName ?? phaseLabels[item.phase ?? "main"]}</div>
     <div className="interval-title"><h1>{item.exerciseName}</h1><strong>第 {position + 1} / {segments.length} 段</strong></div>
     <div className="interval-display">
-      <div><span role="status">{entry.completed ? "已完成" : work ? !seconds ? "本段時間到" : running ? "本段剩餘" : "已暫停" : "本段時間"}</span>
+      <div><span role="status">{timer ? !seconds ? resting ? "休息完成" : "本段時間到" : running ? resting ? "休息中" : "本段剩餘" : "已暫停" : entry.completed ? "已完成" : "本段時間"}</span>
         <span>{clockLabel(before)} – {clockLabel(before + planned)}</span></div>
-      <strong role="timer">{clockLabel(work ? seconds : planned)}</strong>
+      <strong role="timer">{clockLabel(timer ? seconds : entry.completed ? entry.actualSeconds ?? planned : planned)}</strong>
       <div className="interval-numbers">
         <span>坡度<b>{metrics.inclinePercent ?? "—"} <small>%</small></b></span>
         <span>速度<b>{metrics.speedKmh == null ? "—" : speedLabel(metrics.speedKmh)} <small>km/h</small></b></span>
@@ -88,6 +111,7 @@ export function CardioTraining({ items, index, timer, onTimer, onCommit, onCheck
       })}
     </div>
     <div className="interval-progress"><span>已完成 {durationLabel(done)}</span><span>共 {durationLabel(total)}</span></div>
+    {estimate && <p className="interval-estimate">{estimate}</p>}
     {item.note && <p className="interval-note">{adjusted && <strong>原課表備註（本段數值已調整）<br /></strong>}{item.note}</p>}
     {inferred && !entry.completed && <div className="interval-hint">
       <span>數值來自備註，請核對。</span><button onClick={adopt}>採用各段備註設定</button>
@@ -98,8 +122,8 @@ export function CardioTraining({ items, index, timer, onTimer, onCommit, onCheck
     </div> : nextMovement ? <div className="interval-next"><span>下一個動作<strong>{nextMovement.exerciseName}</strong></span></div>
       : <div className="interval-next"><span>{unfinished ? "仍有未完成的動作" : "最後一段"}</span></div>}
     <div className="interval-tools">
-      <button onClick={() => setNotesOpen(v => !v)} aria-expanded={notesOpen}><PencilLine size={17} />{notesOpen ? "收起備註" : "寫下本段備註"}</button>
-      <button disabled={!!timer} onClick={() => setEditing(v => !v)} aria-expanded={editing}><Settings2 size={17} />本段設定</button>
+      <button onClick={() => setNotes(notesOpen ? "" : entry.id)} aria-expanded={notesOpen}><PencilLine size={17} />{notesOpen ? "收起備註" : "寫下本段備註"}</button>
+      <button disabled={!!timer || entry.completed} onClick={() => setEditing(editing ? "" : entry.id)} aria-expanded={editing}><Settings2 size={17} />本段設定</button>
     </div>
     {notesOpen && <textarea aria-label="本次動作備註" maxLength={200} rows={2} placeholder="記錄本段的感受或調整" value={item.sessionNote ?? ""}
       onChange={e => onCommit(items.map(m => m === item ? { ...m, sessionNote: e.target.value } : m))} />}
@@ -109,7 +133,7 @@ export function CardioTraining({ items, index, timer, onTimer, onCommit, onCheck
       const read = (key: string) => data.get(key) === "" ? undefined : Number(data.get(key));
       const restSeconds = Number(data.get("rest"));
       if (onCommit(fields({ durationSeconds: Number(data.get("duration")), inclinePercent: read("incline"), speedKmh: read("speed"),
-        weight: read("weight") ?? null }).map((m, i) => i === index ? { ...m, restSeconds } : m))) setEditing(false);
+        weight: read("weight") ?? null }).map((m, i) => i === index ? { ...m, restSeconds } : m))) setEditing("");
     }}>
       <div className="editor-pair">
         <label>時間（秒）<input name="duration" required type="number" min="1" max="86400" defaultValue={planned} inputMode="numeric" /></label>
@@ -121,17 +145,44 @@ export function CardioTraining({ items, index, timer, onTimer, onCommit, onCheck
       <button className="primary-button" type="submit">套用本段設定</button>
       {!entry.completed && <button type="button" onClick={onReplace}>替換動作</button>}
     </form>}
-    {entry.completed && <button className="text-action" onClick={() => { onCommit(fields({ completed: false })); onTimer(null); }}>取消完成本段</button>}
+    <div className="timer-options">
+      <label><input type="checkbox" checked={auto} onChange={e => setAuto(e.target.checked)} />自動換段</label>
+      <label><input type="checkbox" disabled={wake === "unsupported"} checked={keepAwake && wake !== "unsupported"}
+        onChange={e => setKeepAwake(e.target.checked)} />保持螢幕亮起</label>
+    </div>
+    {wake === "unsupported" ? <p className="timer-message">此瀏覽器不支援保持亮屏。</p> :
+      wake === "blocked" && <p className="timer-message" role="status">系統已停止保持亮屏，倒數仍會繼續。</p>}
+    {timer && <div className="interval-tools">
+      <button type="button" onClick={() => { setConfirm(""); onTimer(null); }}><RotateCcw size={17} />{resting ? "停止休息倒數" : "重設本段計時"}</button>
+      {resting && <button onClick={() => onTimer(adjustTimer(timer, "extend"))}>再休 15 秒</button>}
+    </div>}
+    {entry.completed && !resting && <button className="text-action" onClick={() => {
+      if (onCommit(fields({ completed: false, actualSeconds: undefined }))) onTimer(null);
+    }}>取消完成本段</button>}
     <footer className="interval-actions">
-      {timer?.kind === "rest" && <RestTimer timer={timer} label={`${item.exerciseName} · 第 ${position + 1} 段`} onChange={onTimer} />}
-      {entry.completed ? (nextMovement || unfinished ?
-        <button className="interval-primary" onClick={afterRest}>{timer ? "結束休息，" : ""}{next ? "前往下一段" : "下一個動作"}<ChevronRight size={19} /></button>
-        : <button className="interval-primary" onClick={onCheckout}>儲存並打卡</button>)
-      : work ? <>
-        {seconds > 0 && <button onClick={() => onTimer(adjustTimer(work, "toggle"))}>{running ? <Pause /> : <Play />}{running ? "暫停" : "繼續"}</button>}
-        <button onClick={() => onTimer(null)} aria-label="重設本段計時"><RotateCcw /></button>
-        <button className="interval-primary" onClick={finish}><Check size={19} />{!item.restSeconds && next ? "完成並換段" : "完成此段"}</button>
-      </> : <button className="interval-primary" disabled={!ready || editing} onClick={() => onTimer(startTimer(entry, "work", planned))}><Play size={21} />開始第 {position + 1} 段</button>}
+      {confirm && <div className="interval-confirm" role="group" aria-label="提早結束本段">
+        <span>只記錄已跑的 {clockLabel(Math.max(0, planned - seconds))}</span>
+        <button onClick={() => setConfirm("")}>取消</button>
+        <button disabled={seconds >= planned} onClick={() => finish(true)}>確認提早結束</button>
+      </div>}
+      <button aria-label="上一段" className="interval-step" title="上一段" disabled={editing || !previous}
+        onClick={() => {
+          if (Date.now() >= lockedUntil.current && previous)
+            apply(returnToInterval(items, previous.movement, previous.set, Date.now(), timer?.pausedRemaining != null));
+        }}><SkipBack /><span>上一段</span></button>
+      {timer && !seconds ? <button className="interval-primary" onClick={() => finish(true)}>
+        <Check size={20} />{resting ? "結束休息" : next && !item.restSeconds ? "完成並換段" : "完成此段"}</button>
+      : entry.completed && !timer ? nextMovement || unfinished ?
+        <button className="interval-primary" onClick={afterRest}>{next ? "前往下一段" : "下一個動作"}<ChevronRight size={19} /></button>
+        : <button className="interval-primary" onClick={onCheckout}>儲存並打卡</button>
+      : <button className="interval-primary" disabled={!ready || editing} onClick={toggle}>
+        {running ? <Pause /> : <Play />}{timer ? running ? "暫停" : "繼續" : "開始第 " + (position + 1) + " 段"}</button>}
+      <button className="interval-step" disabled={!timer || !seconds || confirm || (!resting && seconds >= planned)}
+        aria-label={resting ? "略過休息" : next ? "下一段" : "提早結束"} onClick={() => {
+          if (Date.now() < lockedUntil.current) return;
+          if (resting) finish(true);
+          else setConfirm(entry.id);
+        }}><SkipForward /><span>{resting ? "略過休息" : next ? "下一段" : "提早結束"}</span></button>
     </footer>
   </section>;
 }

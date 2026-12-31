@@ -312,6 +312,7 @@ export function TrainingGuide({ position, storageScope, workout, templates, hist
         if (entry.id !== id) return entry;
         const next = { ...entry, ...patch };
         if (!canCompleteSet(item.tracking, next)) next.completed = false;
+        if (!next.completed || entry.durationSeconds !== next.durationSeconds) delete next.actualSeconds;
         return next;
       }),
     }));
@@ -461,7 +462,7 @@ export function TrainingGuide({ position, storageScope, workout, templates, hist
         <strong>YOU LIAN</strong>
         <button className="active-workout-plan" onClick={() => setBasketOpen(true)}><ListChecks size={19} />完整課表</button>
       </header>
-      {cardio ? <CardioTraining key={itemKey(currentItem)} items={workout.items} index={currentItemIndex} timer={activeTimer} onTimer={setTimer}
+      {cardio ? <CardioTraining scope={storageScope} date={workout.workoutDate} items={workout.items} index={currentItemIndex} timer={activeTimer} onTimer={setTimer}
         onCommit={updateItems} onCheckout={onCheckout} onReplace={() => setReplacement(itemKey(currentItem))} /> : <>
         <section className="active-workout-main">
           <div className="active-workout-title">
@@ -483,7 +484,7 @@ export function TrainingGuide({ position, storageScope, workout, templates, hist
             onChange={(restSeconds) => updateItem(itemKey(currentItem), { restSeconds })} />
           <SessionNoteField item={currentItem} disabled={false} onChange={sessionNote => updateItem(itemKey(currentItem), { sessionNote })} />
           <section className="active-next"><span>下一個動作</span>{nextItem ? <button onClick={() => openTraining(itemKey(nextItem))}>
-            <strong>{nextItem.exerciseName}</strong><small>{phaseLabels[nextItem.phase ?? "main"]} · {nextItem.entries.length} 組 · {describeSet(nextItem.entries[0], nextItem.exerciseId)}</small>
+            <strong>{nextItem.exerciseName}</strong><small>{phaseLabels[nextItem.phase ?? "main"]} · {nextItem.entries.length} 組 · {describeSet(nextItem.entries[0], nextItem.exerciseId, nextItem.note, nextItem.exerciseName)}</small>
             <ChevronRight size={20} /></button> : <p>可從完整課表切換其他動作，或儲存已完成組數。</p>}</section>
         </section>
         <footer className="training-dock">

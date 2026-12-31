@@ -1,3 +1,4 @@
+import { treadmillSummary } from "../lib/cardio";
 import { useDialogBack } from "../lib/useDialogBack";
 import { describeExercise, describeSet } from "../lib/recordDisplay";
 import { Check, ChevronLeft, ChevronRight, Clock3, Dumbbell, Flame, BicepsFlexed, X } from "lucide-react";
@@ -153,6 +154,7 @@ export function ActivityDetailDialog({ sessions, onReact, onClose }: ActivityDet
 
                   {session.exercises.length > 0 ? (
                     <div className="session-exercises">
+                      {treadmillSummary(session.exercises) && <p className="interval-estimate">{treadmillSummary(session.exercises)}</p>}
                       {session.exercises.map((exercise, exerciseIndex) => (
                         <div className="session-exercise" key={`${session.id}-${exerciseIndex}`}>
                           <div><Dumbbell size={15} /><strong>{exercise.name}</strong></div>
@@ -163,7 +165,7 @@ export function ActivityDetailDialog({ sessions, onReact, onClose }: ActivityDet
                             <ol>
                               {exercise.entries.filter(entry => entry.completed).map((entry, entryIndex) => (
                                 <li key={entry.id}>
-                                  第 {entryIndex + 1} 組：{describeSet(entry, exercise.exerciseId)}
+                                  第 {entryIndex + 1} 組：{describeSet(entry, exercise.exerciseId, exercise.note, exercise.name)}
                                 </li>
                               ))}
                             </ol>

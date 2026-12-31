@@ -84,7 +84,7 @@ export function templateItems(workout: WorkoutDraft): WorkoutTemplateItem[] {
     tracking: item.tracking, restSeconds: item.restSeconds, phase: item.phase, note: item.note, sets: item.entries.length,
     weight: item.entries[0]?.weight ?? null, reps: item.tracking === "reps" ? item.entries[0]?.reps ?? 10 : null,
     durationSeconds: item.tracking === "time" ? item.entries[0]?.durationSeconds ?? 30 : null,
-    entries: item.entries.map(({ id: _id, completed: _completed, ...dose }) => dose) }));
+    entries: item.entries.map(({ id: _id, completed: _completed, actualSeconds: _actual, plannedSeconds: _planned, ...dose }) => dose) }));
 }
 
 export function remainingWorkout(workout: WorkoutDraft, now = new Date().toISOString(), savedEntryIds?: Set<string>): WorkoutDraft {

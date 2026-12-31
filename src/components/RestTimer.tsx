@@ -8,7 +8,7 @@ export function useSeconds(timer: Countdown | null) {
   useEffect(() => {
     if (!timer || timer.pausedRemaining != null || !remainingSeconds(timer)) return;
     let previous = remainingSeconds(timer);
-    const interval = window.setInterval(() => {
+    const refresh = () => {
       const current = remainingSeconds(timer);
       if (previous === current) return;
       previous = current;
@@ -17,8 +17,15 @@ export function useSeconds(timer: Countdown | null) {
         window.clearInterval(interval);
         if ("vibrate" in navigator && document.visibilityState === "visible") navigator.vibrate([160, 80, 160]);
       }
-    }, 250);
-    return () => window.clearInterval(interval);
+    };
+    const interval = window.setInterval(refresh, 250);
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("pageshow", refresh);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("pageshow", refresh);
+    };
   }, [timer]);
   return timer ? remainingSeconds(timer) : 0;
 }
