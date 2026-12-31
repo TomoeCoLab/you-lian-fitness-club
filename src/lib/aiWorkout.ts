@@ -1,4 +1,4 @@
-import { readEquipment, maxLoad, validRecording } from "./equipment";
+import { defaultBasis, supportsBasis, readEquipment, maxLoad, validRecording } from "./equipment";
 import { exercises } from '../data/exercises';
 import { canonicalExerciseId } from './exerciseGuidance';
 import type { BodyPart, CustomExercise, WorkoutItem } from '../types';
@@ -57,7 +57,8 @@ export function parseAiWorkout(text: string, customs: CustomExercise[]): { name:
         if (set.machineId != null) throw new Error("請移除個人機台代碼 machineId");
         const metrics = readEquipment({ ...set, recording: set.recording ?? defaultMode }, tracking === "time");
         if (!metrics) throw new Error("第 " + (setIndex + 1) + " 組的記錄類型、單位或數值不符，請檢查 recording、左右次數及有氧欄位");
-        return { ...metrics, id: crypto.randomUUID(), weight, reps: tracking === 'reps' ? integer(set.reps, 1, 1000, `第 ${setIndex + 1} 組次數`) : null, durationSeconds: tracking === 'time' ? integer(set.durationSeconds, 1, 86400, `第 ${setIndex + 1} 組秒數`) : null, completed: false };
+        const basis = metrics.basis ?? (tracking === "reps" && supportsBasis(metrics.recording ?? "weight") ? defaultBasis(id) : undefined);
+        return { ...metrics, ...(basis ? { basis } : {}), id: crypto.randomUUID(), weight, reps: tracking === 'reps' ? integer(set.reps, 1, 1000, `第 ${setIndex + 1} 組次數`) : null, durationSeconds: tracking === 'time' ? integer(set.durationSeconds, 1, 86400, `第 ${setIndex + 1} 組秒數`) : null, completed: false };
       });
       return { instanceId: crypto.randomUUID(), exerciseId: id || `pending-${index}`, exerciseName: movement.name, bodyPart: official ? official.bodyParts[0] : (existing ?? customDefinition!).bodyPart, tracking, phase: item.phase as WorkoutItem['phase'], restSeconds, note: item.note as string | undefined, entries, custom: !official, customDefinition };
     } catch (error) { throw new Error(`第 ${index + 1} 個動作：${error instanceof Error ? error.message : '內容無效'}`); }

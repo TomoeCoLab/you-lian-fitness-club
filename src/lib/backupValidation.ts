@@ -17,7 +17,8 @@ function validDose(value: Data) {
   return (value.weight === null || number(value.weight, maxLoad(value.unit)))
     && (value.reps === null || count(value.reps, 1000, 0))
     && (value.durationSeconds === null || count(value.durationSeconds, 86400, 0))
-    && !!readEquipment(value, value.durationSeconds != null);
+    && !!readEquipment(value.completed === false && value.basis === "split" && value.rightReps == null
+      ? { ...value, rightReps: 1 } : value, value.durationSeconds != null);
 }
 
 export function validBackupEntry(value: unknown): value is Data & { id: string } {

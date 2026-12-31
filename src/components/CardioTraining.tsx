@@ -52,6 +52,8 @@ export function CardioTraining({ scope, date, items, index, timer, onTimer, onCo
   const next = segments.slice(position + 1).find(segment => !segment.set.completed);
   const nextMovement = next?.movement ?? items.slice(end).find(movement => movement.entries.some(set => !set.completed));
   const previous = segments[resting ? position : position - 1];
+  const recent = entry.completed && entry.actualSeconds ? segments[position] : previous;
+  const recoverable = recent?.set.completed && recent.set.actualSeconds && !editing ? recent : null;
   const sum = (group: typeof segments) => group.reduce((n, s) => n + s.seconds, 0);
   const before = sum(segments.slice(0, position));
   const total = sum(segments);
@@ -72,6 +74,10 @@ export function CardioTraining({ scope, date, items, index, timer, onTimer, onCo
       setEditing("");
       onTimer(change.timer);
     }
+  };
+  const goBack = (segment: typeof previous) => {
+    if (Date.now() < lockedUntil.current || !segment) return;
+    apply(returnToInterval(items, segment.movement, segment.set, Date.now(), timer?.pausedRemaining != null));
   };
   const finish = (manual: boolean) => {
     if (timer) apply(advanceIntervals(items, timer, auto, Date.now(), manual));
@@ -100,13 +106,17 @@ export function CardioTraining({ scope, date, items, index, timer, onTimer, onCo
   return <section className="interval-session">
     <div className="interval-plan-name">{item.templateName ?? phaseLabels[item.phase ?? "main"]}</div>
     <div className="interval-title"><h1>{item.exerciseName}</h1><strong>第 {position + 1} / {segments.length} 段</strong></div>
+    {recoverable && <div className="interval-hint interval-undo">
+      <span>第 {segments.indexOf(recoverable) + 1} 段提早結束</span>
+      <button onClick={() => goBack(recoverable)}>補回剩餘 {clockLabel(recoverable.seconds - recoverable.set.actualSeconds!)}</button>
+    </div>}
     <div className="interval-display">
-      <div><span role="status">{timer ? !seconds ? resting ? "休息完成" : "本段時間到" : running ? resting ? "休息中" : "本段剩餘" : "已暫停" : entry.completed ? "已完成" : "本段時間"}</span>
+      <div><span role="status">{timer ? !seconds ? resting ? "休息完成" : "本段時間到" : running ? resting ? "休息中" : "本段剩餘" : "已暫停" : entry.completed ? unfinished ? "本段已完成" : "全部完成 · 實做時間" : "本段時間"}</span>
         <span>{clockLabel(before)} – {clockLabel(before + planned)}</span></div>
-      <strong role="timer">{clockLabel(timer ? seconds : entry.completed ? entry.actualSeconds ?? planned : planned)}</strong>
+      <strong role="timer">{clockLabel(timer ? seconds : entry.completed ? !unfinished ? done : entry.actualSeconds ?? planned : planned)}</strong>
       {readings.length > 0 ? <div className="interval-numbers">
         {readings.map(part => <span key={part.label}>{part.label}<b>{part.value} <small>{part.unit}</small></b></span>)}
-      </div> : <span>可在本段設定填寫器材數值</span>}
+      </div> : <span>{entry.completed ? "本段僅記錄時間" : "可在本段設定填寫器材數值"}</span>}
     </div>
     {segments.length > 1 && <div className="interval-chart" role="img" aria-label={segments.map((s, i) => `第 ${i + 1} 段 ${durationLabel(s.seconds)} ${metricsLabel(s.values)}`).join("，")}>
       {segments.map(({ set, values, seconds: duration }) => {
@@ -145,7 +155,10 @@ export function CardioTraining({ scope, date, items, index, timer, onTimer, onCo
         }} />
     </div>}
     <div className="timer-options">
-      <label><input type="checkbox" checked={auto} onChange={e => setAuto(e.target.checked)} />自動換段</label>
+      <label><input type="checkbox" checked={auto} onChange={e => {
+        if (e.target.checked && timer && seconds === 0) onTimer({ ...timer, deadline: Date.now() });
+        setAuto(e.target.checked);
+      }} />自動換段</label>
       <label><input type="checkbox" disabled={wake === "unsupported"} checked={keepAwake && wake !== "unsupported"}
         onChange={e => setKeepAwake(e.target.checked)} />保持螢幕亮起</label>
     </div>
@@ -160,15 +173,12 @@ export function CardioTraining({ scope, date, items, index, timer, onTimer, onCo
     }}>取消完成本段</button>}
     <footer className="interval-actions">
       {confirm && <div className="interval-confirm" role="group" aria-label="提早結束本段">
-        <span>只記錄已做的 {clockLabel(Math.max(0, planned - seconds))}</span>
+        <span>只記錄已做的 {clockLabel(Math.max(0, planned - seconds))}{entry.distanceMeters != null && "，不計原訂距離"}</span>
         <button onClick={() => setConfirm("")}>取消</button>
         <button disabled={seconds >= planned} onClick={() => finish(true)}>確認提早結束</button>
       </div>}
       <button aria-label="上一段" className="interval-step" title="上一段" disabled={editing || !previous}
-        onClick={() => {
-          if (Date.now() >= lockedUntil.current && previous)
-            apply(returnToInterval(items, previous.movement, previous.set, Date.now(), timer?.pausedRemaining != null));
-        }}><SkipBack /><span>上一段</span></button>
+        onClick={() => goBack(previous)}><SkipBack /><span>上一段</span></button>
       {timer && !seconds ? <button className="interval-primary" onClick={() => finish(true)}>
         <Check size={20} />{resting ? "結束休息" : next && !item.restSeconds ? "完成並換段" : "完成此段"}</button>
       : entry.completed && !timer ? nextMovement || unfinished ?

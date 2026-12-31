@@ -29,7 +29,7 @@ export function timedRecording(name: string, entry?: CardioMetrics & { recording
   if (/跑步機|跑步机|爬坡|treadmill/i.test(name) || entry?.speedKmh != null || entry?.speedMph != null) return "treadmill";
   if (/飛輪|單車|腳踏車|自行車|bike|cycling|spin bike/i.test(name)) return "bike";
   if (/橢圓|滑步機|elliptical/i.test(name)) return "elliptical";
-  if (/階梯|爬梯|樓梯|登階機|stair|stepper/i.test(name) || entry?.stepsPerMinute != null) return "stairs";
+  if (/階梯|爬梯|樓梯|登階機|登山機|stair|stepper/i.test(name) || entry?.stepsPerMinute != null) return "stairs";
   if (/划船機|划船器|rower|rowing erg/i.test(name) || entry?.strokesPerMinute != null) return "rower";
   if (/路跑|戶外跑|慢跑|健走|戶外走|outdoor run/i.test(name) || entry?.distanceMeters != null) return "distance";
   if (entry?.rpm != null || entry?.watts != null) return "bike";
@@ -100,7 +100,9 @@ export function metricsLabel(value: CardioMetrics & { recording?: Recording }, s
   return metricParts(value, seconds).map(p => p.label + " " + p.value + (p.unit === "%" ? "" : " ") + p.unit).join(" · ");
 }
 
-export function displayMetrics(entry: CardioMetrics & { recording?: Recording }, note?: string) {
+export function displayMetrics(entry: CardioMetrics & { recording?: Recording; actualSeconds?: number }, note?: string) {
+  // A distance target belongs to the full interval. Keep it in the draft for undo only.
+  if (entry.actualSeconds && entry.distanceMeters != null) return { ...entry, distanceMeters: undefined };
   if (entry.metricsSource === "manual" || entry.recording && entry.recording !== "treadmill") return entry;
   const inferred = metricsFromNote(note);
   const result = { ...entry };

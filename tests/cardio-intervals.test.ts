@@ -5,6 +5,7 @@ import { advanceIntervals, returnToInterval } from "../src/lib/intervals.ts";
 import { startTimer, adjustTimer, remainingSeconds } from "../src/lib/timer.ts";
 import { assistedMachine, loadLabel } from "../src/lib/equipment.ts";
 import { completedExercises } from "../src/lib/recordDisplay.ts";
+import { personalRecords } from "../src/lib/trainingStats.ts";
 import { treadmillSummary } from "../src/lib/cardio.ts";
 import { parseCheckinInput } from "../worker/checkins.ts";
 import { checkinMessage, exerciseLines, sendCheckinWebhook } from "../worker/discord.ts";
@@ -63,6 +64,22 @@ test("early finish records only work, preserves the prescription and restores th
   assert.equal(undo.items[0].entries[0].completed, false);
   assert.equal(remainingSeconds(undo.timer!, 70000), 240);
   assert.equal(advanceIntervals(items, timer, false, 310000, true)?.timer, null);
+});
+
+test("ending a distance interval early does not publish the target as a result or a personal best", () => {
+  for (const recording of ["rower", "bike", "elliptical", "distance"] as const) {
+    const plan = [{ ...items[0], note: "", exerciseId: recording, exerciseName: recording,
+      entries: [{ ...items[0].entries[0], recording, distanceMeters: 500 }] }];
+    const early = advanceIntervals(plan, timer, true, 30000, true)!;
+    const completed = completedExercises(early.items);
+    assert.equal(completed[0].entries![0].distanceMeters, undefined);
+    assert.equal(completed[0].entries![0].durationSeconds, 30);
+    assert.equal(personalRecords([session(completed)]).groups[0].farthest, undefined);
+    assert.doesNotMatch(exerciseLines(completed).join(" "), /配速|距離 500/);
+    const back = returnToInterval(early.items, early.items[0], early.items[0].entries[0], 31000);
+    const finished = advanceIntervals(back.items, back.timer!, true, 301000)!;
+    assert.equal(completedExercises(finished.items)[0].entries![0].distanceMeters, 500);
+  }
 });
 
 test("all six legacy segments reach Discord in order, with structured edits taking priority over notes", () => {

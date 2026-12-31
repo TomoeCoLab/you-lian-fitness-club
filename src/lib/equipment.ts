@@ -38,7 +38,7 @@ export const legacyWeight = (entry: Pick<SetDose, "weight" | "unit">) =>
 export function assistedMachine(id?: string, name = "") {
   if (equipmentFor(id) === "輔助引體機") return true;
   if (/彈力帶|弹力带|band|無輔助|無助力|unassisted/i.test(name)) return false;
-  return /輔助|辅助|助力|減重|減力|assisted|gravitron|器械式引體/i.test(name)
+  return /輔助|辅助|助力|減重|減力|assisted|gravitron|(?:器械|機械)式引體/i.test(name)
     && /引體|引体|雙槓|双杠|撐體|臂屈伸|pull[ -]?up|chin[ -]?up|dip|gravitron/i.test(name);
 }
 

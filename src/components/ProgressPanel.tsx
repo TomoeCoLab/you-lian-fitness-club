@@ -1,5 +1,8 @@
 import { useMemo, useState } from "react";
 import { ChartNoAxesColumn } from "lucide-react";
+import { PersonalBest } from "./PersonalBest";
+import { BodyMassPanel } from "./BodyMassPanel";
+import { personalRecords } from "../lib/trainingStats";
 import { fourWeeks } from "../lib/fourWeeks";
 import { progressOverview } from "../lib/progress";
 import { gearBook, profileFor } from "../lib/gearPreferences";
@@ -22,7 +25,11 @@ export function ProgressPanel({ history, overview, loading, error, scope }: {
   const lifetime = useMemo(() => overview ?? progressOverview(history), [overview, history]);
   const { weeks, movements } = useMemo(() => overview?.recent ?? fourWeeks(history), [overview, history]);
   const max = metric === "days" ? 7 : Math.max(1, ...weeks.map(week => week[metric]));
-  const movement = movements.find(m => m.id === movementId) ?? movements[0];
+  const records = useMemo(() => overview?.records ?? personalRecords(history), [overview, history]);
+  const selected = records.groups.find(g => g.key === movementId) ?? records.groups[0];
+  const movement = movements.find(m => m.id === selected?.key);
+  const hasDistance = movement?.weeks.some(w => w.meters != null);
+  const hasVolume = movement?.weeks.some(w => w.kg != null);
   const peak = movement?.weeks.some(week => week.peak || week.rightPeak || week.levelPeak);
   const total = weeks.reduce((sum, week) => sum + week[metric], 0);
   if (error) return <p role="alert">個人紀錄未載入，請重試後再查看進度。</p>;
@@ -41,17 +48,20 @@ export function ProgressPanel({ history, overview, loading, error, scope }: {
       </div>)}
       <p className="report-hint">每列為連續 7 天。一天打卡多次只算 1 個訓練日。紀錄時長只統計打卡時填寫的分鐘數。</p>
     </section>
-    {movement ? <section className="report-movement">
-      <label>動作趨勢<select value={movement.id} onChange={event => setMovementId(event.target.value)}>
-        {movements.map(m => <option key={m.id} value={m.id}>{[m.name, recordingNames[m.mode], m.basis && basisNames[m.basis],
+    {selected ? <section className="report-movement">
+      <label>動作趨勢<select value={selected.key} onChange={event => setMovementId(event.target.value)}>
+        {records.groups.map(m => <option key={m.key} value={m.key}>{[m.name, recordingNames[m.mode], m.basis && basisNames[m.basis],
           m.machineId && profileFor(gearBook(scope, m.exerciseId ?? m.name), m.machineId).name].filter(Boolean).join(" · ")}</option>)}
       </select></label>
+      {movement ? <>
       <table><thead><tr><th>日期</th><th>組數</th><th>{movement.timed ? "合計時間" : "總次數"}</th>
+        {hasDistance && <th>距離{movement.mode === "treadmill" && "估算"}</th>}
         {peak && <th>{movement.assisted ? "最少輔助" : isLevel(movement.mode) ? "最高等級" : "最高負重"}</th>}</tr></thead>
         <tbody>{weeks.map((week, i) => {
           const point = movement.weeks[i];
           return <tr key={week.start}><th>{shortDate(week.start)} 起</th><td>{point.sets}</td>
             <td>{point.sets ? movement.timed ? durationLabel(point.seconds) : point.reps + " 次" : "—"}</td>
+            {hasDistance && <td>{point.meters == null ? "—" : round(point.meters, 1) + " m" + (point.missingMeters ? "*" : "")}</td>}
             {peak && <td>{point.levelPeak ? point.levelPeak.level + " 級 × " + point.levelPeak.reps :
               point.peak || point.rightPeak ? <>
                 {point.peak && <span>{movement.basis === "split" && "左 "}{movement.assisted && point.peak.kg > 0 && "−"}{round(point.peak.kg, 3)} kg × {point.peak.reps}</span>}
@@ -60,9 +70,14 @@ export function ProgressPanel({ history, overview, loading, error, scope }: {
           </tr>;
         })}</tbody>
       </table>
+      {hasVolume && <div className="volume-strip">近四週訓練量 {round(movement.weeks.reduce((n, w) => n + (w.kg ?? 0), 0))} kg
+        {movement.weeks.some(w => w.omitted) && "（部分組數）"}</div>}
+      {hasDistance && movement.weeks.some(w => w.missingMeters) && <p className="report-hint">* 僅計算有距離或速度單位的組數。</p>}
       <p className="report-hint">{movement.timed ? "合計時間只計入已完成的動作秒數，不含休息。" :
         movement.assisted ? "輔助越大通常越省力，表中顯示當週最少輔助的一組。" :
         "只比較相同機台與記法的完成組。磅換算為公斤，等級分開比較，左右分開時各側分別取最高值。"}</p>
+      </> : <p className="report-hint">近四週沒有這個動作的紀錄。</p>}
+      <PersonalBest group={selected} key={selected.key} />
     </section> : <div className="progress-empty"><ChartNoAxesColumn size={26} />近四週還沒有逐組紀錄。完成動作並打卡後，就能查看動作趨勢。</div>}
     <h3>全部紀錄</h3>
     <div className="progress-stat-grid">
@@ -71,6 +86,10 @@ export function ProgressPanel({ history, overview, loading, error, scope }: {
       <article><strong>{lifetime.totalSets}</strong><span>完成組數</span></article>
       <article><strong>{lifetime.totalMinutes}</strong><span>紀錄分鐘</span></article>
     </div>
+    {records.counted > 0 && <div className="volume-strip">累計外加訓練量 {records.volumeKg.toLocaleString("zh-TW")} kg
+      <p className="report-hint">計入 {records.counted} 組{records.omitted > 0 && "，另有 " + records.omitted + " 組未計入"}。自重、輔助、等級、計時組及重量記法不明的啞鈴不納入。</p>
+    </div>}
+    <BodyMassPanel scope={scope} />
     <section className="progress-favorite"><span>最常練習</span><strong>{lifetime.favorite}</strong></section>
   </div>;
 }

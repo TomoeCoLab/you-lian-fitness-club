@@ -30,10 +30,12 @@ export function describeExercise(exercise: Exercise) {
 
 export function completedExercises(items: WorkoutItem[]): Exercise[] {
   return items.flatMap(item => {
-    const entries = item.entries.filter(entry => entry.completed).map(({ actualSeconds, ...entry }) =>
-      actualSeconds && entry.durationSeconds && actualSeconds < entry.durationSeconds
-        ? { ...entry, durationSeconds: actualSeconds, plannedSeconds: entry.durationSeconds }
-        : entry);
+    const entries = item.entries.filter(entry => entry.completed).map(({ actualSeconds, ...entry }) => {
+      if (!actualSeconds || !entry.durationSeconds || actualSeconds >= entry.durationSeconds) return entry;
+      // Do not credit a planned rowing, cycling or running distance for a partial interval.
+      const { distanceMeters: _target, ...partial } = entry;
+      return { ...partial, durationSeconds: actualSeconds, plannedSeconds: entry.durationSeconds };
+    });
     if (!entries.length) return [];
     const last = entries[entries.length - 1];
     return [{

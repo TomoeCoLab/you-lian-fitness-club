@@ -6,8 +6,9 @@ import { adjustTimer, remainingSeconds, type Countdown } from "../lib/timer";
 export function useSeconds(timer: Countdown | null) {
   const [, tick] = useState(0);
   useEffect(() => {
-    if (!timer || timer.pausedRemaining != null || !remainingSeconds(timer)) return;
+    if (!timer || timer.pausedRemaining != null) return;
     let previous = remainingSeconds(timer);
+    if (!previous) { tick(n => n + 1); return; }
     const refresh = () => {
       const current = remainingSeconds(timer);
       if (previous === current) return;

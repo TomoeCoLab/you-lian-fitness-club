@@ -1,3 +1,4 @@
+import { volumeSummary } from "../lib/trainingStats";
 import { treadmillSummary } from "../lib/cardio";
 import { useDialogBack } from "../lib/useDialogBack";
 import { phaseLabels } from "../lib/workoutPlan";
@@ -55,6 +56,7 @@ export function CheckinDrawer({ date, prefill, onClose, onSave, localOnly = fals
   const [duration, setDuration] = useState(initial.durationMinutes?.toString() ?? "");
   const [note, setNote] = useState(initial.note ?? "");
   const [exercises] = useState<Exercise[]>(initial.exercises.length ? initial.exercises : [{ ...emptyExercise }]);
+  const volume = volumeSummary(exercises);
   const estimate = treadmillSummary(exercises);
   const allEntries = exercises.flatMap(exercise => exercise.entries ?? []);
   const timedMinutes = prefill && allEntries.length && allEntries.every(e => e.completed && e.durationSeconds != null)
@@ -201,6 +203,7 @@ export function CheckinDrawer({ date, prefill, onClose, onSave, localOnly = fals
 
               {mode === "detailed" ? (
                 <div className="exercise-editor">
+                  {volume && <div className="volume-strip">{volume}</div>}
                   {estimate && <p className="interval-estimate">{estimate}</p>}
                   {exercises.map((exercise, index) => (
                     <fieldset className="exercise-entry-card" key={`exercise-${index}`}>

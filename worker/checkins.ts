@@ -1,3 +1,4 @@
+import { createRecordBook } from "../src/lib/trainingStats";
 import { fourWeeks, startOfReport } from "../src/lib/fourWeeks";
 import { todayKey } from "../src/lib/date";
 import { maxLoad, readEquipment } from "../src/lib/equipment";
@@ -68,7 +69,9 @@ function parseExerciseEntry(value: unknown): ExerciseSetEntry | null {
   const reps = nullableInteger(item.reps, 1, 1000);
   const durationSeconds = nullableInteger(item.durationSeconds, 1, 86400);
   if (!id || weight === undefined || reps === undefined || durationSeconds === undefined || typeof item.completed !== "boolean") return null;
-  if ((reps === null) === (durationSeconds === null)) return null;
+  if (reps === null && durationSeconds === null) return null;
+  // Some legacy timed rows also carried a placeholder rep. Preserve them.
+  if (durationSeconds != null && reps != null && item.recording !== undefined) return null;
   const metrics = readEquipment(item, durationSeconds != null);
   if (!metrics) return null;
   const planned = item.plannedSeconds;
@@ -242,22 +245,41 @@ export async function listUserHistory(env: Env, userId: string, limit = 120): Pr
 }
 
 export async function getProgressOverview(env: Env, userId: string, today = todayKey()) {
-  const [totals, sets, favorite, recent] = await Promise.all([
-    env.DB.prepare("SELECT COUNT(*) AS sessionCount, COUNT(DISTINCT checkin_date) AS trainingDays, COALESCE(SUM(duration_minutes), 0) AS totalMinutes FROM checkins WHERE user_id = ?").bind(userId).first<{ sessionCount: number; trainingDays: number; totalMinutes: number }>(),
-    env.DB.prepare(`SELECT COALESCE(SUM(CASE WHEN json_type(e.value, '$.entries') = 'array'
-      THEN (SELECT COUNT(*) FROM json_each(e.value, '$.entries') s WHERE json_extract(s.value, '$.completed') = 1)
-      ELSE COALESCE(json_extract(e.value, '$.sets'), 0) END), 0) AS totalSets
-      FROM checkins c, json_each(c.exercises_json) e WHERE c.user_id = ?`).bind(userId).first<{ totalSets: number }>(),
-    env.DB.prepare(`SELECT json_extract(e.value, '$.name') AS name FROM checkins c, json_each(c.exercises_json) e
-      WHERE c.user_id = ? GROUP BY name ORDER BY COUNT(*) DESC, name ASC LIMIT 1`).bind(userId).first<{ name: string }>(),
-    env.DB.prepare(`SELECT checkin_date, duration_minutes, exercises_json FROM checkins
-      WHERE user_id = ? AND checkin_date BETWEEN ? AND ? ORDER BY checkin_date DESC`)
-      .bind(userId, startOfReport(today), today).all<Pick<CheckinRow, "checkin_date" | "duration_minutes" | "exercises_json">>(),
-  ]);
-  const report = fourWeeks(recent.results.map(row => ({
-    date: row.checkin_date, durationMinutes: row.duration_minutes, exercises: parseExercises(row.exercises_json),
-  })), today);
-  return { recent: report, sessionCount: totals?.sessionCount ?? 0, trainingDays: totals?.trainingDays ?? 0, totalMinutes: totals?.totalMinutes ?? 0, totalSets: sets?.totalSets ?? 0, favorite: favorite?.name ?? "尚無資料" };
+  // Use keyset pagination so the history screen's 120-row display limit
+  // never changes lifetime records. Do not return any other member's data.
+  const book = createRecordBook();
+  const recent: Parameters<typeof fourWeeks>[0] = [];
+  const start = startOfReport(today);
+  const counts = new Map<string, number>();
+  let sessionCount = 0, trainingDays = 0, totalMinutes = 0, totalSets = 0;
+  let lastDate = "", lastId = "";
+  const batch = 100;
+  type ProgressRow = Pick<CheckinRow, "id" | "checkin_date" | "duration_minutes" | "exercises_json">;
+  for (;;) {
+    const sql = "SELECT id, checkin_date, duration_minutes, exercises_json FROM checkins WHERE user_id = ?" +
+      (lastId ? " AND (checkin_date, id) < (?, ?)" : "") + " ORDER BY checkin_date DESC, id DESC LIMIT ?";
+    const rows = await env.DB.prepare(sql).bind(...(lastId ? [userId, lastDate, lastId, batch] : [userId, batch])).all<ProgressRow>();
+    for (const row of rows.results) {
+      const date = row.checkin_date;
+      const exercises = parseExercises(row.exercises_json);
+      const session = { date, exercises, durationMinutes: row.duration_minutes };
+      if (date >= start && date <= today) recent.push(session);
+      book.add(session);
+      sessionCount++;
+      totalMinutes += row.duration_minutes ?? 0;
+      if (lastDate !== date) trainingDays++;
+      lastDate = date;
+      lastId = row.id;
+      for (const exercise of exercises) {
+        totalSets += exercise.entries?.filter(e => e.completed).length ?? exercise.sets;
+        counts.set(exercise.name, (counts.get(exercise.name) ?? 0) + 1);
+      }
+    }
+    if (rows.results.length < batch) break;
+  }
+  const favorite = [...counts].sort(([a, n], [b, m]) => m - n || (a < b ? -1 : a === b ? 0 : 1))[0]?.[0] ?? "尚無資料";
+  return { recent: fourWeeks(recent, today), records: book.result(), sessionCount, trainingDays, totalMinutes, totalSets, favorite };
+
 }
 
 export function parseReaction(value: unknown): ReactionKind | null | undefined {

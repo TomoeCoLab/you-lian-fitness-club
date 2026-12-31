@@ -1,3 +1,4 @@
+import { volumeSummary } from "../src/lib/trainingStats";
 import { describeExercise, describeSet } from "../src/lib/recordDisplay";
 import { durationLabel, treadmillSummary } from "../src/lib/cardio";
 import type { CheckinRecord, Exercise } from "./types";
@@ -46,6 +47,8 @@ export function exerciseLines(exercises: Exercise[]) {
     const estimate = treadmillSummary(group);
     if (estimate) lines.push(estimate);
   }
+  const volume = volumeSummary(exercises);
+  if (volume) lines.push(volume);
   return lines;
 }
 

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { ChevronDown, Plus, SlidersHorizontal } from "lucide-react";
 import type { EquipmentSettings, ExerciseSetEntry, LoadBasis, Recording, SetDose, WeightUnit, WorkoutItem } from "../types";
-import { basisNames, isAssisted, isLevel, maxLoad, recordingNames, recordingOptions, supportsBasis } from "../lib/equipment";
+import { PlateCalculator } from "./PlateCalculator";
+import { basisNames, equipmentFor, isAssisted, isLevel, maxLoad, recordingNames, recordingOptions, supportsBasis } from "../lib/equipment";
 import { doseSettings, gearBook, profileFor, rememberGear, reviseDose, type GearProfile } from "../lib/gearPreferences";
 import { cardioFields, timedFields, type CardioKey } from "../lib/cardio";
 
@@ -56,9 +57,12 @@ export function GearControl({ item, scope, disabled, onApply }: GearProps) {
   };
   const machines = book.profiles.filter(p => p.machineId);
   if (profile.machineId && !machines.some(p => p.machineId === profile.machineId)) machines.push(profile);
-  return <details className="gear-control">
+  const equipment = equipmentFor(item.exerciseId);
+  const barbell = equipment === "槓鈴" || equipment === "曲槓" || equipment === "史密斯機" ||
+    (!equipment && /槓鈴|曲槓|史密斯|barbell|smith|EZ bar/i.test(item.exerciseName));
+  return <><details className="gear-control">
     <summary><SlidersHorizontal size={17} /><span>器材與記法<small>{[recordingNames[mode], settings.basis && basisNames[settings.basis],
-      settings.unit, settings.machineId && profile.name].filter(Boolean).join(" · ")}</small></span><ChevronDown size={17} /></summary>
+      settings.unit, settings.machineId && profile.name, profile.seat && "座椅 " + profile.seat, profile.grip].filter(Boolean).join(" · ")}</small></span><ChevronDown size={17} /></summary>
     <fieldset disabled={disabled || !item.entries.some(e => !e.completed)} className="gear-grid">
       <ModeFields settings={settings} timed={item.tracking === "time"} onChange={s => apply({ ...profile, ...s })} />
       <label>使用機台<select value={settings.machineId ?? ""} onChange={e => {
@@ -73,10 +77,19 @@ export function GearControl({ item, scope, disabled, onApply }: GearProps) {
         <button type="button" disabled={!name.trim() || machines.some(m => m.name === name.trim())}
           onClick={() => apply({ ...settings, machineId: crypto.randomUUID(), name: name.trim() })}><Plus size={16} />新增機台</button>
       </div>
+      <label>座椅／靠墊<input maxLength={32} placeholder="例如 4 格" value={profile.seat ?? ""}
+        onChange={e => save({ ...profile, seat: e.target.value })} /></label>
+      <label>握把／器材備忘<input maxLength={40} placeholder="例如 窄握把" value={profile.grip ?? ""}
+        onChange={e => save({ ...profile, grip: e.target.value })} /></label>
     </fieldset>
-    <p>套用到未完成的組數。重量單位會換算，等級依機台標示填寫。機台暱稱只保存在這台裝置。</p>
+    <p>套用到未完成的組數。公斤與磅會換算，等級依機台標示填寫。暱稱與器材備忘只保存在這台裝置。</p>
+  </details>
+    {barbell && mode === "weight" && (!settings.basis || settings.basis === "total") &&
+      <PlateCalculator key={[settings.machineId, settings.unit].join(":")} profile={profile} unit={settings.unit ?? "kg"}
+        target={current.weight} defaultBar={equipment === "槓鈴"} disabled={disabled || current.completed}
+        onSave={save} onApply={weight => onApply(item.entries.map(e => e === current ? { ...e, weight } : e))} />}
     {error && <p role="alert">{error}</p>}
-  </details>;
+  </>;
 }
 
 export function CardioFields({ mode, values, onChange, initial }: {

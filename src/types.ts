@@ -166,7 +166,7 @@ export type WorkoutDraft = {
   items: WorkoutItem[];
 };
 
-export type ProgressOverview = { recent?: import("./lib/fourWeeks").FourWeeks; sessionCount: number; trainingDays: number; totalSets: number; totalMinutes: number; favorite: string };
+export type ProgressOverview = { records?: import("./lib/trainingStats").PersonalRecords; recent?: import("./lib/fourWeeks").FourWeeks; sessionCount: number; trainingDays: number; totalSets: number; totalMinutes: number; favorite: string };
 
 export type WorkoutTemplateItem = {
   phase?: "warmup" | "main" | "cooldown";

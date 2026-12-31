@@ -156,3 +156,33 @@ test("check-in and notification preserve per-set null weights, duration, slope a
     assert.doesNotMatch(payload, /自重/);
   } finally { globalThis.fetch = original; sqlite.close(); }
 });
+
+test("lifetime records include older pages, retain new fields, and never cross owners", async () => {
+  const { env, sqlite } = database();
+  const id = "77f1adf4-165c-47b7-8e8a-93e8f5b26009";
+  const plan = (weight: number, date: string) => ({
+    ...input, date, exercises: [{ name: "啞鈴胸推", exerciseId: "dumbbell-chest-press", weight, reps: 10, sets: 1,
+      entries: [{ id: "a", completed: true, reps: 10, durationSeconds: null, weight, basis: "perHand", machineId: id }] }],
+  });
+  try {
+    const initial = parseCheckinInput(plan(35, "2025-09-01"));
+    assert(initial);
+    await saveCheckin(env, user, initial, null, { id: "early", hash: "early" });
+    const later = parseCheckinInput(plan(10, "2026-09-18"))!;
+    for (let i = 0; i < 128; i++) await saveCheckin(env, user, later, null, { id: String(i), hash: String(i) });
+    await saveCheckin(env, { ...user, id: "b" }, parseCheckinInput(plan(50, "2026-09-19"))!, null, { id: "other", hash: "other" });
+    const overview = await getProgressOverview(env, user.id, "2026-09-20");
+    assert.equal(overview.sessionCount, 129);
+    assert.equal(overview.trainingDays, 2);
+    assert.equal(overview.records.groups.length, 1);
+    const group = overview.records.groups[0];
+    assert.equal(group.machineId, id);
+    assert.equal(group.load?.value, 35);
+    assert.equal(group.load?.date, "2025-09-01");
+    assert.equal(group.maxVolume?.value, 700);
+    assert.equal(group.recent.length, 12);
+    assert.equal(overview.records.volumeKg, 26300);
+    assert.equal(overview.recent.movements[0].weeks[3].peak?.kg, 10);
+    assert.equal((await getProgressOverview(env, "b", "2026-09-20")).records.groups[0].load?.value, 50);
+  } finally { sqlite.close(); }
+});

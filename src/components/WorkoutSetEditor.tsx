@@ -3,7 +3,9 @@ import { Check, Trash2 } from "lucide-react";
 import { canCompleteSet } from "../lib/workoutPlan";
 import type { ExerciseSetEntry, WorkoutItem } from "../types";
 import { isAssisted, isLevel, loadLabel, maxLoad, recordingFor } from "../lib/equipment";
-import { describeSet } from "../lib/recordDisplay";
+import { volumeSummary } from "../lib/trainingStats";
+import { completedExercises, describeSet } from "../lib/recordDisplay";
+import { BodyMassPanel } from "./BodyMassPanel";
 import { GearControl } from "./EquipmentFields";
 
 export function WorkoutSetEditor({ item, scope, disabled, onApply, onChange, onComplete, onRemove, onTimer }: {
@@ -17,6 +19,7 @@ export function WorkoutSetEditor({ item, scope, disabled, onApply, onChange, onC
   const [showWeight, setShowWeight] = useState(() => item.entries.some(entry => entry.weight != null));
   const current = item.entries.find(e => !e.completed) ?? item.entries.at(-1)!;
   const mode = recordingFor(current, item.exerciseId, item.exerciseName);
+  const volume = volumeSummary(completedExercises([item]));
   const mixed = item.entries.some(e => (e.unit ?? "kg") !== (current.unit ?? "kg") || e.basis !== current.basis ||
     recordingFor(e, item.exerciseId, item.exerciseName) !== mode);
   const timed = item.tracking === "time";
@@ -70,6 +73,9 @@ export function WorkoutSetEditor({ item, scope, disabled, onApply, onChange, onC
           <button className="set-editor__delete" disabled={disabled} title="刪除此組" aria-label={"刪除" + label} onClick={() => onRemove(entry.id)}><Trash2 size={17} /></button></div>
       </div>;
     })}
+    {item.entries.some(entry => ["assisted", "added", "bodyweight"].includes(recordingFor(entry, item.exerciseId, item.exerciseName))) &&
+      <BodyMassPanel scope={scope} item={item} />}
+    {volume && <div className="volume-strip">{volume}</div>}
     <p>打卡前可修正每組，點 ✓ 可取消完成。</p>
   </section>;
 }

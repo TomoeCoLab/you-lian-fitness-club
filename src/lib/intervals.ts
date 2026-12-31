@@ -1,12 +1,14 @@
 import type { ExerciseSetEntry, WorkoutItem } from "../types";
-import { isCardio } from "./cardio";
+import { isCardio, timedRecording } from "./cardio";
 import { type Countdown, startTimer, remainingSeconds, timerOwner } from "./timer";
 import { canCompleteSet, itemKey } from "./workoutPlan";
 
 export function intervalBlock(items: WorkoutItem[], index: number) {
   const item = items[index];
   const belongs = (other?: WorkoutItem) => other && other.exerciseId === item.exerciseId
-    && other.templateId === item.templateId && isCardio(other);
+    && other.templateId === item.templateId && other.templateName === item.templateName && isCardio(other)
+    && other.entries[0]?.machineId === item.entries[0]?.machineId
+    && timedRecording(other.exerciseName, other.entries[0]) === timedRecording(item.exerciseName, item.entries[0]);
   let first = index, end = index + 1;
   while (first > 0 && belongs(items[first - 1])) first--;
   while (belongs(items[end])) end++;
@@ -56,7 +58,8 @@ export function advanceIntervals(items: WorkoutItem[], timer: Countdown, auto: b
     position = next;
     const target = segments[next];
     focus = itemKey(target.movement);
-    if (auto && canCompleteSet("time", target.set)) {
+    if (auto && canCompleteSet("time", target.set) && set.machineId === target.set.machineId &&
+        timedRecording(movement.exerciseName, set) === timedRecording(target.movement.exerciseName, target.set)) {
       active = startTimer(target.set, "work", target.set.durationSeconds!, boundary);
     }
     manual = false;

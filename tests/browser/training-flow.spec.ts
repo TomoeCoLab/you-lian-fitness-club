@@ -53,6 +53,8 @@ test("AI preview keeps errors above the footer, saves the six intervals without 
   await expect(dialog.locator(".ai-result")).toContainText("跑步機 · 6 段 · 35 分鐘");
   await button(dialog, "另存自訂課表").click();
   await expect(dialog).toHaveCount(0);
+  // Closing this sheet also pops its history entry. Wait for that navigation before reloading.
+  await expect.poll(() => page.evaluate(() => Boolean(history.state?.youLianOverlay))).toBe(false);
   expect((await loadWorkout(page))?.items ?? []).toHaveLength(0);
   await page.reload({ waitUntil: "domcontentloaded" });
   await button(page, "課表與進度").click();
@@ -319,4 +321,47 @@ test("one tap starts, a second tap cannot skip, previous restores real time, and
   expect((await loadWorkout(page))!.items.every(m => m.entries[0].completed && !m.entries[0].speedKmh)).toBe(true);
   await button(page, "儲存並打卡").click();
   await expect(page.locator(".exercise-entry-card").last().locator(".exercise-row__entries")).toContainText("坡度 8% · 速度 4.0 km/h");
+});
+
+test("screen wake lock is opt-in, releases on pause and returns after visibility or resume", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-26T02:00:00Z") });
+  await page.addInitScript(() => {
+    const events: string[] = [];
+    let current: EventTarget & { released?: boolean; release?: () => Promise<void> };
+    Object.assign(window, { screenEvents: events, releaseScreen: () => current?.release?.() });
+    Object.defineProperty(navigator, "wakeLock", { value: { request: async (type: string) => {
+      const handle = Object.assign(new EventTarget(), { released: false, release: async () => {
+        if (handle.released) return;
+        handle.released = true;
+        events.push("release");
+        handle.dispatchEvent(new Event("release"));
+      } });
+      current = handle;
+      events.push(type);
+      return handle;
+    } } });
+  });
+  await guest(page);
+  await button(page, "健身指引").click();
+  const dialog = await preview(page, intervals);
+  await button(dialog, "加入今日課表").click();
+  await button(page.locator(".workout-plan-sheet"), "開始訓練").click();
+  await button(page, "開始第 1 段").click();
+  const events = () => page.evaluate(() => (window as unknown as { screenEvents: string[] }).screenEvents);
+  expect(await events()).toEqual([]);
+  await page.getByLabel("保持螢幕亮起").check();
+  await expect.poll(events).toEqual(["screen"]);
+  await page.evaluate(async () => {
+    await (window as unknown as { releaseScreen: () => Promise<void> }).releaseScreen();
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect.poll(events).toEqual(["screen", "release", "screen"]);
+  await page.clock.fastForward(1000);
+  await button(page, "暫停").click();
+  await expect.poll(events).toEqual(["screen", "release", "screen", "release"]);
+  await page.clock.fastForward(1000);
+  await button(page, "繼續").click();
+  await expect.poll(events).toHaveLength(5);
+  await button(page, "動作庫").click();
+  await expect.poll(events).toHaveLength(6);
 });

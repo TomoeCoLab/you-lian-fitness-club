@@ -1,3 +1,4 @@
+import { volumeSummary } from "../lib/trainingStats";
 import { treadmillSummary } from "../lib/cardio";
 import { useDialogBack } from "../lib/useDialogBack";
 import { describeExercise, describeSet } from "../lib/recordDisplay";
@@ -154,6 +155,7 @@ export function ActivityDetailDialog({ sessions, onReact, onClose }: ActivityDet
 
                   {session.exercises.length > 0 ? (
                     <div className="session-exercises">
+                      {volumeSummary(session.exercises) && <div className="volume-strip">{volumeSummary(session.exercises)}</div>}
                       {treadmillSummary(session.exercises) && <p className="interval-estimate">{treadmillSummary(session.exercises)}</p>}
                       {session.exercises.map((exercise, exerciseIndex) => (
                         <div className="session-exercise" key={`${session.id}-${exerciseIndex}`}>

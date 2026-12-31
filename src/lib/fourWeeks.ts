@@ -1,12 +1,13 @@
 import type { Checkin, Exercise, SetDose, Recording, LoadBasis } from "../types";
 import { todayKey } from "./date";
-import { canonicalExerciseId } from "./exerciseGuidance";
-import { comparableLoad, comparisonGroup, isAssisted, isLevel, kilograms, recordingFor, repetitions, round } from "./equipment";
+import { distanceMeters, groupKey, volumeKg } from "./trainingStats";
+import { comparableLoad, isAssisted, isLevel, kilograms, recordingFor, repetitions, round } from "./equipment";
 
 type Session = Pick<Checkin, "date" | "exercises" | "durationMinutes">;
 export type WeekTotals = { start: string; end: string; days: number; sessions: number; sets: number; minutes: number };
 type Peak = { kg: number; reps: number };
 type MovementWeek = { sets: number; reps: number; seconds: number; peak: Peak | null;
+  kg?: number; omitted?: number; meters?: number; missingMeters?: boolean;
   rightPeak?: Peak; levelPeak?: { level: number; reps: number };
 };
 type Movement = { id: string; exerciseId?: string; machineId?: string; basis?: LoadBasis; mode: Recording; name: string; timed: boolean; assisted: boolean; weeks: MovementWeek[] };
@@ -19,11 +20,6 @@ function shift(day: string, delta: number) {
 }
 
 export const startOfReport = (today: string) => shift(today, -27);
-
-function movementKey(exercise: Exercise, timed: boolean) {
-  const id = exercise.exerciseId ? canonicalExerciseId(exercise.exerciseId) : "legacy:" + exercise.name;
-  return id + (timed ? ":time" : ":reps");
-}
 
 // Four consecutive seven-day windows ending on the Taipei calendar date.
 // Session duration and timed sets are separate measures and must not be added.
@@ -48,7 +44,7 @@ export function fourWeeks(sessions: Session[], today = todayKey()): FourWeeks {
       for (const entry of entries) {
         const timed = entry.durationSeconds != null;
         const mode = recordingFor(entry, exercise.exerciseId, exercise.name);
-        const id = movementKey(exercise, timed) + ":" + comparisonGroup(entry, exercise.exerciseId, exercise.name);
+        const id = groupKey(exercise, entry);
         let movement = movements.get(id);
         if (!movement) {
           movement = { id, exerciseId: exercise.exerciseId, machineId: entry.machineId, mode, basis: entry.basis, name: exercise.name, timed, assisted: isAssisted(mode),
@@ -60,7 +56,16 @@ export function fourWeeks(sessions: Session[], today = todayKey()): FourWeeks {
         point.sets++;
         point.seconds += entry.durationSeconds ?? 0;
         point.reps += repetitions(entry);
-        if (timed || entry.reps == null) continue;
+        if (timed) {
+          const distance = distanceMeters(entry, exercise);
+          if (distance != null) point.meters = (point.meters ?? 0) + distance;
+          else point.missingMeters = true;
+          continue;
+        }
+        const volume = volumeKg(entry, exercise);
+        if (volume != null) point.kg = (point.kg ?? 0) + volume;
+        else point.omitted = (point.omitted ?? 0) + 1;
+        if (entry.reps == null) continue;
         const load = comparableLoad(entry, mode);
         const better = (value: number, reps: number, previous?: number, previousReps = 0) =>
           previous == null || (movement.assisted ? value < previous : value > previous) || (value === previous && reps > previousReps);
