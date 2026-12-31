@@ -1,143 +1,129 @@
-# 有練 YOU LIAN · 日常的運動手冊
+# 有練 YOU LIAN　把每次練習留在日曆上
 
-有練是朋友之間共用的私人訓練日誌。有人第一次查深蹲，也有人正在跑步機上等下一段。兩個人打開同一本手冊，第一個人要看清楚動作，第二個人要在半秒內讀到數字。
+**一本可以直接開始訓練的運動雜誌。** 封面的手寫字提出今天唯一的問題「今天想怎麼練？」。點字就能選動作。往上推，日期和紀錄像一頁紙覆上封面。進入訓練，版面只留下動作、組次、重量與時間。
 
-把這本手冊分成三種閱讀速度。**日曆像翻月刊，指引像查圖鑑，訓練像讀碼錶。** 內容從容，操作直接。桌面上看得到跨頁關係，在手機上每一步都要能退回來。
+## 01　有練的字標
 
-## 01　名字與標記
+把「有」的第一橫畫成一支兩端上片的槓鈴。撇筆穿過橫槓，下方的「月」留下兩道明亮的空隙。「練」沿用繁體的糸與柬，把密集的筆畫拆開，縮成小圖示時也有呼吸空間。字面向右傾 6°。英文 YOU 與 LIAN 各佔一行，借用槓片的圓孔、直邊和切角。即使封面在跑步，標記依然指向力量訓練。
 
-- 中文「有練」排在「YOU LIAN」上面。首頁的問句是「今天想怎麼練？」。完成一筆紀錄，這一天就有了答案。
-- `Brand.tsx` 的 `ClubMark` 用兩條向右上方傾斜 24° 的開放跑道和一個磚紅點構成。保留開口，讓圓點與外圈分開。字標用可選取的真實文字。緊湊狀態只留圖記。
-- 圓點跟著使用情境變化。首頁是「今天，有練。」的句點，日曆是圈註，訓練中只留下表示剩餘時間的線。圖案只放在能說明狀態的地方。
-- `public/app-icon.svg` 是安裝圖示的版本，另備 192 和 512 像素 PNG。更新時一併檢查 `manifest.webmanifest`、主題色、首頁引用與離線清單。
-- 介面用台灣繁體中文。動詞在前，標籤描述點擊的結果，例如「加入今日課表」「自動換圖」「停止休息」。可見文字和無障礙名稱必須容易對照。每個沒有文字的按鈕都要有明確名稱。
+| 用途 | 檔案 |
+| --- | --- |
+| 頁首、載入畫面、授權頁 | `public/brand/wordmark.svg`，深底用 `wordmark-white.svg` |
+| 封面直式組合、純中文 | `public/brand/cover.svg`、`han.svg` |
+| 打卡章、訓練頁、空狀態 | `public/brand/mark.svg`、`mark-white.svg` |
+| 瀏覽器、主畫面 | `public/app-icon.svg`、`app-icon-192.png`、`app-icon-512.png` |
 
-## 02　排字與數值
+從 `scripts/build-brand.mjs` 修改輪廓，執行 `npm run assets:brand`。字標與英文都是向量路徑，不依賴使用者的字型。保留原比例與周圍至少一個橫筆寬的空白。小於 94 px 的寬度優先用單字章。PWA 的可遮罩圖示把圖形收進中央安全區。不要把標誌拿來當播放或返回鍵。
 
-字體全部由本站提供。`src/styles/foundation.css` 定義字型與比例，`index.html` 只預載常用的兩個中文字檔。保留 `font-display: swap`、`font-synthesis: none`、`lang="zh-Hant-TW"` 與中文避頭尾規則。
+## 02　誰在說話
 
-| 角色 | 字體與字重 | 用法 |
+| 場合 | 字面與排法 |
+| --- | --- |
+| 邀請、題字 | `--brush` 用片岡佑之的 **Yuji Boku（佑字 朴）**。「今天，有練。」直排。封面按鈕在手機分兩行、錯開基線，在桌面把兩句分到跑者兩邊。保留「麼、練」等繁中字形，缺字回到繁中明體。 |
+| 標題、月份、索引 | `--book` 用 **Newsreader** 配 **Noto Serif TC**。用大月份定位，以次一級的英文月名、年份補足資訊。中文標題字距約 0.02–0.04 em。 |
+| 操作、說明 | `--ui` 用 **IBM Plex Sans** 配 **Noto Sans TC**。內文 16 px、行高 1.65。次要文字 14 px，圖說 13 px。欄位文字至少 16 px，避免觸控輸入時自動放大。 |
+| 訓練數字 | 時間、組次、重量與次數採等寬數字。把 kg、km/h、%、秒貼近它們的數值。計時器換到小時格式需縮字，不能把末位推離畫面。 |
+
+頁面大標 `--title` 為 36–52 px，章節 `--section` 為 24–32 px，文章 `--article` 為 20–26 px。固定短句可以破格。動作名稱、課表、備註與會員姓名要容許換行。中文全形標點與數字分工清楚。英文只用於品牌、月份、器材、技術詞與單位。
+
+## 03　紙、墨與筆記
+
+| 用途 | 色票 | 在紙色上的對比 |
 | --- | --- | --- |
-| 中文標題 | Noto Serif TC，500、600 | 字標、日期標題、動作名、章節。主標字距 .04em，行距 1.28 |
-| 中文內文 | Noto Sans TC，400、500 | 操作和長篇教學。內文行高 1.65，段落與步驟 1.8 |
-| 月份和序號 | Newsreader | 大月份、英文月份、編排索引。上下行以字面基線對齊 |
-| 介面英文、數字 | IBM Plex Sans | 配重、次數、秒數和訓練總量。時間、表格和數值輸入採等寬數字 `tabular-nums` |
+| 紙面 `--paper`、圖像底 `--stone` | `#fcfbf8`、`#f2f1ed` |  |
+| 主動作、字標 `--strong-ink` | `#171b21` | 16.70∶1 |
+| 內文 `--ink` | `#24272a` | 14.51∶1 |
+| 圖說 `--muted` | `#5e636a` | 5.85∶1 |
+| 訓練數值 `--navy`、選取底 `--soft` | `#243e72`、`#eaf0f6` | 藍字 10.11∶1 |
+| 圈記與時間軸 `--clay` | `#c24c2d` | 4.65∶1 |
+| 當下那一組、短標、焦點 `--rust` | `#a43920` | 6.37∶1 |
+| 分隔線 `--rule`、較深線 `--edge`、輸入線 `--field-line` | `#dddedc`、`#acb2b7`、`#828688` |  |
+| 警示字 `--alert`、淺底 `--wash` | `#96281d`、`#f9eae1` |  |
 
-`--book` 與 `--ui` 各自把拉丁字母放在繁體字型之前。姓名、自訂動作與少見字由系統字體接續。漢字用缺字回退，避免整個段落因一個少見的字換字形。不要對英數強制全形。操作中保留「22.5 kg × 8 次」「4.0 km/h」「02:00」的單位和小數點。英數與單位盡量成組換行，長動作名優先換行。
+這些比值是純色的 WCAG 相對亮度計算。影片上的字還要分別檢查亮部、暗部及每個斷點的取景。狀態一律加上文字、圈記、線或勾，不能只改顏色。
 
-| 變數 | 手機 | 桌面 |
+## 04　從封面到紀錄
+
+1. **登入**。場館、直排標題、字標各佔一欄。手機先顯示標誌，照片旁留一道直排文字，登入和訪客的資料說明與按鈕相鄰。
+2. **日曆**。封面沒有選圖器。「今天想怎麼練？」本身是原生按鈕。點開可自己選動作、從課表開始、練完直接打卡，也可安排一週。已有課表時大字變成開始、繼續、跨日處理或儲存。點左下課表名稱仍能進入其他選項。頁尾有「記下今天」，帳戶選單保留「今天有練」。月曆的「今天」定位日期，點日期帶到當天的紀錄。
+3. **動作圖鑑**。先搜尋，再依需要展開部位與器材。套用前先看到結果數，關閉就捨棄這次篩選。自訂、收藏、最近查看都在同一排。內建與自訂動作沿用相同的加入操作，允許連續選取。手機點名稱看教材，桌面用雙欄，切換指引要保留清單位置。
+4. **今日課表**。預設列出序號、名稱與訓練量。有氧保留階段、時間、速度和坡度。點名稱前往該動作，展開單項才顯示編輯工具。拖曳把手、鍵盤排序、刪除與復原都要可用。相同動作的各段各有自己的識別。
+5. **訓練**。完成一組、下一組、倒數留在拇指可及的位置。「訓練設定」收納器材、記法、配槓、休息和備註。「編輯組數」才顯示刪除。「計時選項」收納不必每段重選的設定。畫面不隱藏正在使用的單位或輔助重量意義。
+6. **課表與進度**。課表庫、一週安排、訓練進度共用一個有鍵盤導覽的視窗。先讀摘要，打開預覽才出現複製、編輯和刪除等選項。保留已有進度的保護提示。
+7. **我的紀錄與好友動態**。訪客和會員看到的範圍不同。個人頁用伸展照，會員頁用舉重照，先依年月、再依日期閱讀。空月份用一枚「有」字章，不補虛構數字。
+
+## 05　頁面、欄距和控制項
+
+- 全站共用 `src/styles/foundation.css`。文字欄最寬 1352 px。`--gutter` 依視窗縮放，`--spread` 為 38–82 px。封面影像可超出欄線。內容間距用 4、8、12、16、20、24 px，章節間用更寬的空白。
+- 寬度 760 px 以下採底部導覽，761 px 起為上方導覽。桌面日曆左右分欄，手機上下堆疊。紙邊與內容需同時考慮瀏海、底部手勢區和橫放。封面高度用 `svh` 保持穩定，表單則要能隨可見視窗縮短。
+- 圖鑑、課表和紀錄以線與間距分組。預設直角，操作元件半徑 3 px、對話框 8 px、底表上緣 14 px。一行只留一個視覺主動作。主要控制項可點範圍最少 44 × 44 CSS px，鍵盤有可見焦點。
+- 用真正的 `button`、`input`、`select`、`details`、`dialog` 和標題層級。欄位保留可讀的名稱與計量單位。每個圖示按鈕都要有對應的動作名稱。彈層支援 Esc、關閉後歸還焦點，拖曳排序還有 Alt 加方向鍵的替代操作。
+- 載入保留區域，找不到動作可清空條件，授權失敗或斷線要明示重試方式。不要用照片填補遺失的動作圖解。打卡回條不搶走焦點。
+
+## 06　動效分配
+
+| 觸發 | 畫面與做法 |
+| --- | --- |
+| 登入與圖文扉頁 | 照片沿斜切邊顯影，題字稍後出現。圖片外框保留寬高，文字和按鈕先能操作。 |
+| 開啟日曆 | 五道遮片每道錯開 65 ms，在 1.1 秒內揭開黑白短片。同時按筆路顯露「今天想怎麼練？」。每字的 SVG 遮罩沿用真正的繁中文字形，最後留下雙筆紅箭頭。遮罩約 1.8 秒後拆除，按鈕從第一幀就能點。 |
+| 往下讀 | `position: sticky` 固定影片。每幀讀取日曆紙緣的實際位置，更新 `--turn-page` 等局部變數。題字退墨、海面轉成印刷網點，紙邊弧度隨進度先起後落，月份放大再歸位，日期從左至右顯現。手指往回滑時動效跟著倒轉。保留原生捲動與各頁位置。 |
+| 換月、翻頁、打卡 | Web Animations API 依上、下月方向平移日期，月份數字重新排印。打卡日以 SVG 落筆圈選。導覽底線隨頁籤移動。 |
+| 看指引、加入課表 | 指引圖和內文輕淡入，保留原有清單位置。加入後有勾、數量回饋，保持清單開啟。手機底表支援下拉收起。 |
+| 訓練與組間休息 | 組次完成時畫出勾號。計時細線跟著剩餘秒數更新，視覺過渡與實際時間分開。計時、跨頁恢復與儲存不依賴動畫結束事件。 |
+
+一般回饋 `--tap` 為 145 ms、換頁 `--turn` 為 290 ms、顯影 `--reveal` 為 580 ms，主要曲線 `cubic-bezier(.23,.72,.24,1)`。影片由原生 `video` 播放，筆畫和紙緣是 SVG，其餘由 CSS 及少量 `requestAnimationFrame` 完成。這些特效不需要 WebGL 或 Three.js。
+
+### 動態與可用性
+
+- 影片無音軌、循環、頁內播放。右下可暫停，紙頁完全蓋過或分頁切到背景就停止。使用者手動暫停後，往返捲動不應自動播放。被蓋過的操作不能留在鍵盤焦點順序。
+- `prefers-reduced-motion: reduce` 直接顯示成字、封面靜幀與日曆，取消轉場和自動播放，可手動播放。瀏覽器回報 `saveData` 時也先用靜幀。影片錯誤回到 WebP。手寫題字仍是同一個按鈕。
+- `public/sw.js` 預存品牌圖形、字型、款式較小的照片和短片靜幀。影片交給瀏覽器處理分段讀取。API 與會員內容不放進介面快取。
+
+## 07　素材來源與維護
+
+新攝影與封面影片依 [Pexels License](https://www.pexels.com/license/) 使用。它有自己的條款，不以 CC 名義散布。人物沒有為本服務代言。作品名稱、原始頁面和作者也可在站內 `/credits` 查看。
+
+| 畫面 | 作品與出處 | 作者 |
 | --- | --- | --- |
-| `--title` | 26–34 px | 36–52 px |
-| `--section` | 22 px | 24–32 px |
-| `--article` | 19 px | 20–26 px |
-| `--body` | 15.5 px | 16 px |
-| `--small`、`--caption` | 14、13 px | 14、13 px |
+| 封面 | [海邊跑者](https://www.pexels.com/video/a-man-running-in-the-beach-shoreline-3191933/) | Pressmaster |
+| 登入 | [場館晨光](https://www.pexels.com/photo/a-man-stretching-her-legs-6253174/) | Artem Podrez |
+| 訓練進度 | [一只啞鈴](https://www.pexels.com/photo/a-close-up-shot-of-a-dumbbell-11618177/) | Hebert Santos |
+| 今日選單 | [重量片與日光](https://www.pexels.com/photo/body-building-equipment-in-sunlight-and-shadow-16513602/) | Anete Lusina |
+| 好友動態 | [舉重練習](https://www.pexels.com/photo/monochrome-photo-of-man-holding-barbell-2468356/) | Leon Mart |
+| 新增動作 | [握住重量](https://www.pexels.com/photo/hand-gripping-dumbbell-in-dimly-lit-gym-37281143/) | Dishant Babariya |
+| 我的紀錄 | [熱身時間](https://www.pexels.com/photo/a-woman-warming-up-8520305/) | KoolShooters |
 
-上表以瀏覽器預設 16 px 的根字級換算。大標和欄距隨可用寬度變化。表單欄位保留 1rem，降低手機聚焦時頁面跳動的機會。數字讀值需以實際載入的字體量測，尤其是 00:00、01:11、08:58 和 22:34。
+短片 `public/club/shore.mp4` 經裁時、調成黑白及步幅接點交疊。1600 × 900，H.264，每秒 25 格，長 4.76 秒。`shore.webp` 來自同一段影像。其餘攝影等比輸出 640 和 1600 px 寬 WebP。`ClubPhoto` 同時提供固有尺寸、`srcSet`、`sizes`、替代文字和載入失敗狀態。新增圖片要一併維護 `public/credits.html` 和離線清單。
 
-## 03　紙、樹蔭、跑道
+教學資料依原有的個別授權與審核狀態處理。保留「AI 輔助圖解」提示、影片連結、動作步驟和注意事項。教學圖必須完整呈現，不套用封面取景、遮罩或濾鏡。品牌和版面沒有使用生成圖片，也沒有把參考圖或 UI 做成貼圖。
 
-| 變數 | sRGB | 用途 |
-| --- | --- | --- |
-| `--paper`、`--ivory`、`--white` | `#faf9f3`、`#f0efe6`、`#fffefa` | 紙面、次要區域、欄位與彈層 |
-| `--ink`、`--muted` | `#202822`、`#5e675e` | 正文、圖說與次要資訊 |
-| `--forest`、`--leaf`、`--soft` | `#1e4035`、`#305d4b`、`#e5ebe1` | 主動作、文字連結、當前列 |
-| `--clay`、`--rust`、`--wash` | `#bd5639`、`#9b402c`、`#f6e8dc` | 記號和進度、強調小字、溫色底 |
-| `--rule`、`--edge`、`--field-line` | `#d6d8cd`、`#a8afa3`、`#808a7e` | 1 px 內頁線、外緣、可輸入邊界 |
-| `--alert` | `#982e23` | 錯誤文字，旁邊給具體處理方式 |
+### 字型與圖示
 
-磚紅的 `--clay` 適合畫線或圓點。小字改用 `--rust`。只有當前列和必要提醒鋪底色。一般文字至少 4.5:1，大字和控制邊界至少 3:1。選取、錯誤與完成狀態同時給文字、勾選、形狀或程式語意。
+- [Yuji Boku](https://github.com/Kinutafontfactory/Yuji)、[Noto Sans TC](https://github.com/google/fonts/tree/main/ofl/notosanstc)、[Noto Serif TC](https://github.com/google/fonts/tree/main/ofl/notoseriftc)、[IBM Plex Sans](https://fontsource.org/fonts/ibm-plex-sans)、[Newsreader](https://fontsource.org/fonts/newsreader) 依 SIL Open Font License 1.1 使用，原文見 `public/fonts/*-OFL.txt`。後兩者是 Fontsource Variable 的拉丁字母版本。
+- 功能圖示使用 [Lucide](https://lucide.dev/license)，見 `public/fonts/lucide-LICENSE.txt`。常用 16–22 px、線寬 1.7。器材圖示、手繪圈記、紙邊、時間軸和字標另用 SVG。
+- 一般建置直接使用 WOFF2。介面改字時可從 Google Fonts 取得 `NotoSansTC[wght].ttf`、`NotoSerifTC[wght].ttf`、[YujiBoku-Regular.ttf](https://github.com/google/fonts/tree/main/ofl/yujiboku)。前兩者改名為 `NotoSansTC.ttf`、`NotoSerifTC.ttf`，放在專案外。安裝 `fonttools` 和 `brotli`，將 `pyftsubset` 放入 PATH，執行 `python3 scripts/subset-club-fonts.py /path/to/fonts /path/to/YujiBoku-Regular.ttf`。
+- 若省略第二個參數，保留既有手寫字型。增加題字時務必更新 `brush` 字集。登入和日曆常用字放入 ui，教材及表單補字放入 book。勿用會員姓名或私人備註建立字集。
 
-## 04　欄線與留白
+| 原始字型 | SHA-256 |
+| --- | --- |
+| Sans TC | `864727d210d54f2537bbe23b3a839436c3992af72de9322af5270897246bd44f` |
+| Serif TC | `0077e18f57c6908f4a000969880940bdb0dad057c0e8d98b49dc364c3d1b09c6` |
+| Yuji Boku | `94fda16384f3bdac24376a000c57e99abfa314961bd89ef27badfb7410322003` |
 
-- 內距以 `--space-1` 到 `--space-6` 的 4、8、12、16、20、24 px 為基準。4–8 px 連結同一組內容，12–16 px 隔開相鄰動作，20–24 px 換段。字面、圖說、觸控範圍可以局部微調。頁邊、跨頁溝與安全區各有獨立尺寸。
-- `--frame` 上限 1352 px。日曆桌面採 1.48 比 1 的兩頁式版面，左頁看月份與選定日期，右頁看照片與今日狀態。`--spread` 在 30–76 px 之間。手機把進行中的訓練提到照片前面，空白日誌先顯示選課入口。
-- 760 px 以下用底部三項導覽。保留 62 px 加安全區，高度緊張時收斂頁首。761 px 以上回到欄首導覽。圖鑑在 761–1199 px 是兩欄，1200 px 起拆出分類索引。列表、詳情分開滾動，以 `minmax(0, 1fr)` 和 `min-height: 0` 讓內容在自己的範圍內捲動。
-- 裝飾圖片直角。輸入框與按鈕的 `--radius` 是 5 px，桌面對話框 `--dialog-radius` 是 8 px，手機底表 `--sheet-radius` 是頂角 14 px。圓形留給頭像、日期和小型狀態。浮層才使用陰影和遮罩。
-- `--hit` 最小 44 px。小圖示可以用留白擴展按壓範圍。全螢幕採 `100dvh`，四邊保留 `env(safe-area-inset-*)`。橫向手機需要同時測試高度與寬度。表單的最後一欄必須能捲到鍵盤與操作列上方。
+## 08　延續這本手冊的判斷
 
-## 05　元件怎麼組合
+從委託人提供的日本雜誌、健身和字標圖板取材，觀察大字與人物之間的距離、重心與留白。可參照 [POPEYE](https://popeyemagazine.jp/) 的刊頭與篇幅、[BRUTUS](https://brutus.jp/) 的圖文索引、[Casa BRUTUS](https://casabrutus.com/) 的圖說位置，以及 [HOUYHNHNM](https://www.houyhnhnm.jp/) 的文字密度。頁面不使用圖板上的圖片、商標或整頁構圖。
 
-| 情境 | 元件與樣式 | 互動規則 |
-| --- | --- | --- |
-| 進入社團 | `Brand`、`LoginScreen`、`Navigation`、`ProfileMenu`，見 `shell.css` | 登入與訪客入口同頁，使用前交代儲存位置。會員看好友動態，訪客看我的紀錄。鍵盤可用上下鍵、Home、End 及 Escape 選擇和返回 |
-| 本月日誌 | `MonthHeading`、`Calendar`、`TodayTraining`、`HeroCarousel`，見 `journal.css` | 月份是定位，今天用實心標示，有紀錄畫圈，選取日期鋪底。日期下方是當天紀錄。同日多場保留場次，計算天數以不同日期為準。完成後可由「查看今天的訓練」回看，待練課表仍優先 |
-| 動作圖鑑 | `TrainingGuide`、`EquipmentIndex`、`MovementRow`、`GuideNotes`，見 `guide.css` | 搜尋、類別、收藏、最近查看、自訂清單在索引。內建與自訂動作用相同加入方式，可連續選取。沒有結果時可清除條件。切到詳情再返回保留查詢和原捲動位置 |
-| 圖解與影片 | `ExerciseGuideSheet`、`ExerciseDiagram`、`DiagramViewer` | 圖解保留完整比例，步驟緊接其後。保留開大圖、縮放、平移、文字、出處、審核狀態及橫直影片的原始比例。圖解失敗要有文字替代，影片不可用要交代原因 |
-| 選課和備課 | `TrainingLibraryDialog`、`WorkoutPlanSheet`、`AiWorkoutSheet`，見 `programs.css` | 先看份量與階段，再加入。移動按鈕可長按 300 ms 拖曳，支援 Alt 加上下鍵。相同動作的暖身、主訓、收操分列。未完成和已完成的組次分開處理 |
-| 實際訓練 | `WorkoutSetEditor`、`CardioTraining`、`RestTimer`、`TimeTrack`，見 `training.css` 和 `equipment.css` | 頁首留返回動作庫與完整課表。主區先讀動作、組次、負重與目標，器材記法和配槓按需展開。返回圖鑑時倒數縮成一行，可展開控制。今日課表和縮小倒數各保留至少 48 px 高的點按區。既有計時資料是唯一時間來源 |
-| 打卡和回顧 | `CheckinDrawer`、`FriendFeed`、`ActivityRail`、`ActivityDetailDialog`，見 `record.css` | 快速、標準、詳細三種入口共用送出流程。保留私人備註、圖片、回應、備份、通知選擇與重試。朋友的紀錄按時間閱讀，進度只和自己過去比較 |
-| 浮層與系統狀態 | `TrainingSheet`、`PwaStatus`，見 `sheets.css` 和 `shell.css` | 標題、可滾動內容、動作列各自定位。對話框開啟時背景不可互動或捲動。結束時回到原按鈕。只在底表標題區接受向下手勢，拖超過 84 px 才關閉。保留關閉按鈕、Escape 與返回操作 |
+1. 每頁先確定下一個動作。標題可以是按鈕，無需再放一排同義入口。
+2. 以字級、空白、對齊和細線建立層級。避免反覆的彩色卡片、膠囊標籤、發光漸層、裝飾性圖示底座。
+3. 讓運動者、器材和現場的光線帶出氣氛。不要用假刊號、假連勝、未經計算的熱量或補滿版面的口號。
+4. 把大動作放在翻頁、落筆或狀態改變時。避免動畫阻塞、強制捲動或在每次輸入時重播。
+5. 直接在元件和瀏覽器中工作。檢查不同長度的繁中字句、空課表、同日多場、缺圖、無網路及返回位置。比較時使用實際瀏覽器畫面。
 
-操作使用 `primary-button`、`outline-button` 和 `icon-button` 等既有樣式。一個操作區只有一個明確優先動作。獨立表單使用可見標籤，單位跟著欄位，提示文字不能取代標籤。送出中防重複點擊。載入用簡短狀態，沒有資料時提供下一步，錯誤留在能處理它的位置。成功訊息可消失，未送出的內容要留著。
+## 09　工程界線與驗證
 
-## 06　動態的用途
-
-時間依 `foundation.css`、`motion.css` 及特定元件設定。主緩動 `cubic-bezier(.23,.72,.24,1)`。同一個狀態變化只挑一個重點。
-
-| 時機 | 表現 | 時間 |
-| --- | --- | --- |
-| 手指或滑鼠操作 | 按鈕顏色與導覽指示線移動。精確滑鼠才有箭頭位移和相片微放大 | 基準 `--tap` 145 ms |
-| 加入課表、收藏、做完一組 | 加入按鈕、勾選或數量短暫變化，保持列表位置 | 190–210 ms |
-| 切換動作或打開詳情 | 文字和圖解淡入，列表留在原處。底表短距離上移，桌面打卡從側邊進入 | 225–270 ms |
-| 進入訓練、切換主頁 | 操作列就位、內容淡入，標題最多移動 7 px | `--turn` 290 ms，頁面 330–335 ms |
-| 日誌翻月、打卡 | Web Animations API 依月份差移動 10 px，可取消。圈記用 SVG 的 `stroke-dashoffset` 描出 | 275、440 ms |
-| 倒數、休息 | 以剩餘秒數和總長度直接算 SVG 路徑比例。切到背景再回來按實際時間校正 | 線性更新 400 ms |
-| 攝影 | 圖片解碼後以小幅遮罩與透明度展開。預設靜止，按「自動換圖」後每 9 秒換一張。手動選圖會停止自動換圖 | `--reveal` 580 ms |
-
-動態由 CSS、瀏覽器 Web Animations API、SVG 與 Pointer Events 處理。沒有新增動畫套件。`prefers-reduced-motion: reduce` 下關閉進場、平滑捲動和翻頁位移，保留選取、剩餘時間與完成結果。快速切換時取消舊動畫，不能等動畫結束才更新資料。
-
-## 07　照片、字體與圖示來源
-
-照片呈現日常的路、樹影和一起運動的人。只選有明確再利用權利的攝影，保留作者、原作名、來源、授權和修改說明。`public/credits.html` 是站內可開啟的清單，從圖說、登入頁或帳號選單抵達。
-
-| 檔名與位置 | 原始作品及作者 | 授權 |
-| --- | --- | --- |
-| `hiyoshi`，登入主圖 | [ふり向くな君は美しい](https://commons.wikimedia.org/wiki/File:%E3%81%B5%E3%82%8A%E5%90%91%E3%81%8F%E3%81%AA%E5%90%9B%E3%81%AF%E7%BE%8E%E3%81%97%E3%81%84_(8148196166).jpg)，chia ying Yang | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) |
-| `yuandong`，日誌首頁 | [2017 員崠國小操場](https://commons.wikimedia.org/wiki/File:2017%E5%93%A1%E5%B4%A0%E5%9C%8B%E5%B0%8F%E6%93%8D%E5%A0%B4.jpg)，Taiwankengo | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
-| `mukogawa`，日誌輪播 | [2016 0426 Mukogawa River Amagasaki](https://commons.wikimedia.org/wiki/File:2016_0426_Mukogawa_River_Amagasaki.jpg)，Hirojin taja | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
-| `tokyo`，圖鑑欄首及日誌輪播 | [国立霞ヶ丘陸上競技場](https://commons.wikimedia.org/wiki/File:%E5%9B%BD%E7%AB%8B%E9%9C%9E%E3%83%B6%E4%B8%98%E9%99%B8%E4%B8%8A%E7%AB%B6%E6%8A%80%E5%A0%B4_(National_Olympic_Stadium)_(14151146399).jpg)，Kentaro Ohno | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) |
-
-- 攝影檔來自 Wikimedia Commons，依 EXIF 轉正、等比縮成 640 與 1600 px 寬並轉為 WebP。`ClubPhoto` 使用 `srcSet`、`sizes`、固有尺寸和替代文字，依版面取景。BY-SA 照片衍生檔維持相同授權。攝影作者與有練會員身分無關。
-- 原 v1.16.0 的動作資料、教學圖解、影片連結、內文與署名另行管理。保留既有「AI 輔助圖解」標記和審核限制。圖解不可套用攝影的裁切、遮罩或濾鏡。新增品牌素材不使用生成圖片或生成式網站概念圖。
-- [IBM Plex Sans](https://fontsource.org/fonts/ibm-plex-sans) 和 [Newsreader](https://fontsource.org/fonts/newsreader) 由 Fontsource Variable 的 `latin-wght-normal.woff2` 提供。繁中使用 [Noto Sans TC](https://github.com/google/fonts/tree/main/ofl/notosanstc) 和 [Noto Serif TC](https://github.com/google/fonts/tree/main/ofl/notoseriftc)。四套均採 SIL Open Font License 1.1，授權隨檔保留於 `public/fonts/*-OFL.txt`。
-- 功能圖示來自 [Lucide](https://lucide.dev/license)，見 `public/fonts/lucide-LICENSE.txt`。線寬 1.7，常用尺寸 16–22 px。圖示配合文字時避免重複朗讀。跑道、圈記、計時線由專案以 SVG 繪製。
-
-### 字型維護
-
-一般建置直接讀取已提交的 WOFF2。若介面文案、器材名或教材有大幅變更，可依下列步驟更新字集。
-
-1. 將 Google Fonts 的 `NotoSansTC[wght].ttf` 及 `NotoSerifTC[wght].ttf` 放在專案外的資料夾，分別命名為 `NotoSansTC.ttf`、`NotoSerifTC.ttf`，同時核對原始授權。
-2. 在獨立 Python 環境安裝 `fonttools` 和 `brotli`，確認 `pyftsubset` 在 PATH 內。執行 `python3 scripts/subset-club-fonts.py /path/to/fonts`。
-3. 核對四個輸出檔、文案與冷啟動下載量。登入與日曆常用字放在 ui，圖鑑與深層表單補在 book。不要把會員姓名或私人紀錄送進字集工具。
-
-本版原始 TTF 的 SHA-256 供日後比對。
-
-- Sans TC　`864727d210d54f2537bbe23b3a839436c3992af72de9322af5270897246bd44f`
-- Serif TC　`0077e18f57c6908f4a000969880940bdb0dad057c0e8d98b49dc364c3d1b09c6`
-## 08　取材與取捨
-
-本次以瀏覽器觀察下列網站的公開畫面。研究的目的在於決定內容先後、行距和操作方式。攝影、字標和版面都另有自己的設計。
-
-- [POPEYE](https://popeyemagazine.jp/) 的刊頭和日期、[BRUTUS](https://brutus.jp/) 的圖文索引讓讀者能從封面走進文章。有練用月份和一張照片定位，往下才是一天的故事。
-- [Casa BRUTUS](https://casabrutus.com/) 與 [Kinfolk](https://www.kinfolk.com/) 給攝影與圖說各自的位置。照片旁保留地點和作者，文字避開畫面主體。
-- [HOUYHNHNM](https://www.houyhnhnm.jp/) 的密集編排與 [MUJI](https://www.muji.com/) 的分類層級，對應到圖鑑中的索引、細線與窄欄。搜尋、收藏和加入不需要三次換頁。
-- [Tracksmith](https://www.tracksmith.com/) 的運動情境啟發生活化選材。空操場、河堤和同伴能說明日常運動的環境，減少攝影棚擺拍感。
-- [Awwwards](https://www.awwwards.com/)、[Godly](https://godly.website/)、[Siteinspire](https://www.siteinspire.com/)、[Hoverstat.es](https://www.hoverstat.es/)、[Curated](https://www.curated.design/) 與 [Mobbin](https://mobbin.com/) 只參考可見的導覽、索引、間距及動態尺度。訓練優先保留原生捲動、鍵盤、低耗電和隨時中斷的能力。
-
-### 避免制式生成感
-
-1. 保留與情境有關的資料。頁旁英文必須有月份、單位、姓名或品牌等實際用途。不要假刊號、假數字、虛構紀錄、熱量推估、倒數連勝和滿版激勵口號。
-2. 用字級、對齊、空白和一條線表達層級。避免重複卡片、膠囊牆、漸層光暈、毛玻璃、圖示底座和多餘統計環。
-3. 讓真實照片和素材本身說話。運動圖解要能讀完最邊緣的字。不要為一組看齊的縮圖裁去器械、腳或教學步驟。
-4. 每次增加動畫，先說明它幫使用者確認了什麼。找不到用途就移除。避免自動輪播、強制滾動、連續視差或動畫鎖住下一次操作。
-5. 檢查空課表、只有一筆資料、同一天很多場、自訂長名稱、無網路和瀏覽器返回。每個狀態都該看起來像同一本手冊。
-
-## 09　工程和資料界線
-
-- `src/main.tsx` 依序匯入共用基礎、外框、日誌、指引、訓練、底表、紀錄、課表、器材與動態。規則放回負責該元件的樣式檔。小螢幕調整跟著元件放，不在另一支全域檔追加一批覆寫。降低動態的規則需要能蓋過特定選擇器。
-- v1.16.0 是相容基準。保留 `#/guide`、訪客與會員儲存範圍、IndexedDB 照片、舊草稿、跨日選項、課表中相同動作的獨立識別、紀錄與備份格式。區分總訓練時間、動作的計時總和、配重及輔助重量。不要從畫面上的文字反推資料。
-- 會員是指定 Discord 伺服器的成員。前端不能替代伺服器的權限驗證。維持 webhook 的「有練 · YOU LIAN」身分與既有分段內容，禁止群體提及。勿把會員資料或工作草稿當成展示素材。
-- 日期與時分依台北時間顯示。`formatCheckinTime` 讀取 D1 的 UTC 時間字串和訪客 ISO 時間，保留原始值。Service Worker 分別快取首頁及授權頁，排除 API 和私人內容。新增首頁必要資源時，須檢查首次載入後就離線的情況，並關閉 Service Worker 測試完全沒有快取時的替代內容。
-- 只在隔離環境用訪客與本機示範會員驗證。依序跑 `npm test`、`npm run check`、`npm run test:browser`、`npm run build`。既有專案沒有獨立 lint 指令。瀏覽器另檢查寬 320、375、390、430、768、1024、1280、1440、1920 px、橫向手機及 760/761、1199/1200 兩側。
-- 每次較大變更至少三輪實際瀏覽器檢視。先從首頁到最後一筆紀錄看整體，再看中文字型、長名稱、教學圖比例與數字寬度，最後做觸控、鍵盤、錯誤恢復與中斷測試。記下修正前後畫面，標明未實測的真機與外部服務。
+- `src/App.tsx` 負責導覽與資料範圍。`JournalCover`、`BrushTitle`、`TodayTraining` 負責封面與今日入口。各層樣式由 `src/main.tsx` 匯入，新增規則放到負責元件的檔案，動態偏好集中收束在 `motion.css`。
+- v1.16.0 是功能與資料相容基準。保留 `#/guide`、訪客與會員儲存範圍、IndexedDB 照片、跨日選項、帳號隔離、備份格式和運動量計算。區分總訓練時間、計時總和、配重與輔助重量。不要從畫面上的文字反推紀錄。
+- 以台北日期呈現當天紀錄。會員資格由伺服器判定。既有 Discord 通知和重送機制維持原邏輯。展示、開發與測試使用本機資料，勿展示私人紀錄或連接正式 webhook。
+- `npm test` 檢查內容和資料邏輯，`npm run check` 檢查生成檔、型別與建置，`npm run test:browser` 測試端到端操作，`npm run build` 輸出生產套件。專案未設獨立 lint 指令。
+- 瀏覽器驗收至少包括 320、375、390、430、768、1024、1280、1440、1920 px，另驗手機橫放和 760/761 px 切換。要檢查第一次開啟、連續加入、重排、完成一組、重新整理、跨日、離線、紀錄和備份。瀏覽器模擬不代表手機實機驗證。

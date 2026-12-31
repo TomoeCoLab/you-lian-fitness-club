@@ -20,6 +20,7 @@ test("mobile records both sides and converts only unfinished sets, keeping machi
   await page.getByPlaceholder("搜尋動作、部位或器材").fill("啞鈴胸推");
   await button(page, "加入啞鈴胸推").click();
   await button(page, "開始訓練").click();
+  await page.locator(".workout-settings > summary").click();
   await page.getByLabel("組間休息秒數").fill("0");
   await page.getByLabel("第 1 組重量").fill("10");
   await page.getByLabel("第 2 組重量").fill("12");
@@ -58,12 +59,15 @@ test("mobile records both sides and converts only unfinished sets, keeping machi
 test("new custom rower uses distance and cadence and shows split pace in training and checkout", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-26T02:00:00Z") });
   await open(page);
+  await page.getByRole("button", { name: "新增", exact: true }).click();
   await button(page, "自訂動作").click();
   const dialog = page.getByRole("dialog", { name: "建立自訂動作" });
   await dialog.getByLabel("動作名稱").fill("水阻訓練");
   await dialog.getByLabel("紀錄方式").selectOption("time");
   await dialog.getByLabel("器材記錄類型").selectOption("rower");
   await button(dialog, "加入今日訓練").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await button(page, "今日課表 · 1").click();
   await button(page.locator(".workout-plan-sheet"), "開始訓練").click();
   await button(page, "本段設定").click();
   const settings = page.locator(".interval-edit");
@@ -93,6 +97,7 @@ test("assisted pull-ups show a minus sign for positive assistance and allow a se
   await page.getByPlaceholder("搜尋動作、部位或器材").fill("輔助引體向上");
   await button(page, "加入輔助引體向上").click();
   await button(page, "開始訓練").click();
+  await page.locator(".workout-settings > summary").click();
   await page.getByLabel("組間休息秒數").fill("0");
   await page.getByLabel("第 1 組重量").fill("30");
   await button(page, "完成第 1 組").click();
@@ -117,6 +122,7 @@ test("barbell plate math applies to the next set in either direction and remembe
   await page.getByPlaceholder("搜尋動作、部位或器材").fill("槓鈴臥推");
   await button(page, "加入槓鈴臥推").click();
   await button(page, "開始訓練").click();
+  await page.locator(".workout-settings > summary").click();
   await page.getByLabel("組間休息秒數").fill("0");
   const gear = page.locator(".gear-control");
   await gear.locator("summary").click();
@@ -141,6 +147,7 @@ test("barbell plate math applies to the next set in either direction and remembe
   await expect(page.getByLabel("第 2 組重量")).toHaveValue("75");
   await page.reload({ waitUntil: "domcontentloaded" });
   await button(page, "繼續訓練").click();
+  await page.locator(".workout-settings > summary").click();
   await expect(gear.locator("summary")).toContainText("第 6 格");
   await calculator.locator("summary").click();
   await expect(calculator.getByLabel("空槓（kg）")).toHaveValue("15");
@@ -156,6 +163,7 @@ test("a guest can store and delete a private measurement and see assisted load w
   await page.getByPlaceholder("搜尋動作、部位或器材").fill("輔助引體向上");
   await button(page, "加入輔助引體向上").click();
   await button(page, "開始訓練").click();
+  await page.locator(".workout-settings > summary").click();
   await page.getByLabel("組間休息秒數").fill("0");
   await page.getByLabel("第 1 組重量").fill("30");
   const panel = page.locator(".private-mass");
@@ -186,6 +194,7 @@ test("a guest can store and delete a private measurement and see assisted load w
 test("actual external volume and bests agree from training through checkout and history", async ({ page }) => {
   await open(page);
   const ai = page.locator(".ai-workout-sheet");
+  await page.getByRole("button", { name: "新增", exact: true }).click();
   await button(page, "請 AI 設計課表").click();
   await ai.getByLabel("課表 JSON").fill(JSON.stringify({
     format: "you-lian-workout", version: 1, name: "啞鈴訓練量驗收",

@@ -1,4 +1,5 @@
 """Optional maintenance tool. Pass a folder containing Google Fonts' two variable TC files.
+Optionally supply the original YujiBoku-Regular.ttf as argument 2.
 Uses fonttools and brotli. See DESIGN.md for the original files and licenses.
 """
 import re
@@ -17,7 +18,7 @@ def glyphs(files):
 # Browsers only fetch the next face when a character is absent in the first.
 # Latin, new user-generated text and rare characters can use native fallbacks.
 start = ["App", "Brand", "ClubPhoto", "Calendar", "LoginScreen", "TodayTraining",
-         "HeroCarousel", "ActivityRail", "FriendFeed", "PwaStatus", "Navigation", "ProfileMenu"]
+         "BrushTitle", "JournalCover", "ActivityRail", "FriendFeed", "PwaStatus", "Navigation", "ProfileMenu"]
 core = glyphs(p for p in source.rglob("*.tsx") if p.stem in start)
 catalog = (source / "data" / "exerciseCatalog.generated.ts").read_text(encoding="utf-8")
 titles = set(cjk.findall("".join(re.findall(r'"(?:name|equipment|difficulty)": "(.+?)"', catalog))))
@@ -38,3 +39,15 @@ for face, name, chars in [
         "--output-file=" + str(output),
     ], check=True)
     print(name, len(chars), output.stat().st_size, flush=True)
+
+# The handwritten face is for short, fixed headlines. Unknown glyphs (e.g.
+# 卡) fall through to the TC book face rather than changing a Chinese label.
+if len(sys.argv) > 2:
+    output = dest / "yujiboku.woff2"
+    brush = set("今天想怎麼練？開始訓繼續處理跨日儲存並打卡有動作圖鑑我的紀錄好友態，。")
+    subprocess.run([
+        "pyftsubset", sys.argv[2], "--text=" + "".join(sorted(brush)),
+        "--flavor=woff2", "--layout-features=*", "--name-IDs=*", "--name-languages=*",
+        "--output-file=" + str(output),
+    ], check=True)
+    print("brush", len(brush), output.stat().st_size, flush=True)

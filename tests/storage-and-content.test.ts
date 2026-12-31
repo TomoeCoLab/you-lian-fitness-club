@@ -122,11 +122,11 @@ test("service worker keeps unrelated caches and never intercepts auth or version
   const removed: string[] = [];
   runInNewContext(readFileSync(new URL("../public/sw.js", import.meta.url), "utf8"), {
     self: { addEventListener: (name: string, fn: (event: any) => void) => { handlers[name] = fn; }, clients: { claim: async () => {} }, location: { origin: "https://example.com" } },
-    caches: { keys: async () => ["other-app", "you-lian-shell-v2", "you-lian-shell-v3", "you-lian-shell-v4"], delete: async (key: string) => { removed.push(key); } }, URL,
+    caches: { keys: async () => ["other-app", "you-lian-shell-v2", "you-lian-shell-v3", "you-lian-shell-v4", "you-lian-shell-v5"], delete: async (key: string) => { removed.push(key); } }, URL,
   });
   let promise: Promise<unknown> | undefined;
   handlers.activate({ waitUntil: (value: Promise<unknown>) => { promise = value; } }); await promise;
-  assert.deepEqual(removed, ["you-lian-shell-v2", "you-lian-shell-v3"]);
+  assert.deepEqual(removed, ["you-lian-shell-v2", "you-lian-shell-v3", "you-lian-shell-v4"]);
   for (const path of ["/api/me", "/api/auth/discord", "/version.json"]) handlers.fetch({ request: { method: "GET", url: `https://example.com${path}` }, respondWith: () => assert.fail("private response must not be cached") });
 });
 
@@ -141,7 +141,10 @@ test("one visit caches the compiled app and a separate credits document for offl
     async addAll(keys: string[]) {
       keys.forEach(key => saved.set(key, key === "/" ? shell : key));
     },
-    async match(key: string) { return saved.has(key) ? new Response(saved.get(key)) : undefined; },
+    async match(input: string | { url: string }) {
+      const key = typeof input === "string" ? input : new URL(input.url).pathname;
+      return saved.has(key) ? new Response(saved.get(key)) : undefined;
+    },
     async put(key: string, value: Response) { saved.set(key, await value.text()); },
   };
   let online = true;
@@ -160,10 +163,10 @@ test("one visit caches the compiled app and a separate credits document for offl
   assert.deepEqual([...saved.keys()].filter(key => key.startsWith("/assets/")),
     ["/assets/index-abc.js", "/assets/exercise-data-a_b.js", "/assets/index-123.css"]);
   assert.equal(saved.has("/api/me"), false);
-  const visit = async (path: string) => {
+  const visit = async (path: string, mode = "navigate") => {
     let response: Promise<Response> | undefined;
     handlers.fetch({
-      request: { method: "GET", url: origin + path, mode: "navigate" }, waitUntil,
+      request: { method: "GET", url: origin + path, mode }, waitUntil,
       respondWith: (value: Promise<Response>) => { response = value; },
     });
     assert.ok(response);
@@ -175,4 +178,24 @@ test("one visit caches the compiled app and a separate credits document for offl
   online = false;
   assert.equal(await visit("/"), shell);
   assert.equal(await visit("/credits.html"), "Photo credits");
+  for (const mark of ["mark", "wordmark"]) {
+    const url = "/brand/" + mark + ".svg";
+    assert.equal(await visit(url, "no-cors"), url);
+    const svg = readFileSync(new URL("../public" + url, import.meta.url), "utf8");
+    assert.match(svg, /<path /);
+    assert.doesNotMatch(svg, /<(text|image|script|foreignObject)\b/i);
+  }
+  assert.equal(await visit("/club/shore.webp", "no-cors"), "/club/shore.webp");
+  assert.equal(await visit("/fonts/yujiboku.woff2", "no-cors"), "/fonts/yujiboku.woff2");
+  handlers.fetch({ request: { method: "GET", url: origin + "/club/shore.mp4" },
+    respondWith: () => assert.fail("byte ranges should be handled by the browser") });
+  for (const photo of ["gym", "bell", "plate", "lift", "reach", "bend"]) {
+    const path = "/club/" + photo;
+    // On a high-DPI phone an unseen photo should still resolve to the cached smaller file.
+    assert.equal(await visit(path + "-1600.webp", "no-cors"), path + "-640.webp");
+    for (const width of [640, 1600]) {
+      const image = readFileSync(new URL("../public" + path + "-" + width + ".webp", import.meta.url));
+      assert.equal(image.toString("ascii", 8, 12), "WEBP");
+    }
+  }
 });

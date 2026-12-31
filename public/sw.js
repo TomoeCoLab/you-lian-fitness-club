@@ -1,8 +1,10 @@
-const CACHE_NAME = "you-lian-shell-v4";
+const CACHE_NAME = "you-lian-shell-v5";
 const PRECACHE = [
   "/",
   "/manifest.webmanifest",
   "/app-icon.svg",
+  "/brand/mark.svg",
+  "/brand/wordmark.svg",
   "/app-icon-192.png",
   "/app-icon-512.png",
   "/credits",
@@ -12,10 +14,14 @@ const PRECACHE = [
   "/fonts/tc-serif-book.woff2",
   "/fonts/plex.woff2",
   "/fonts/newsreader.woff2",
-  "/club/yuandong-640.webp",
-  "/club/mukogawa-640.webp",
-  "/club/tokyo-640.webp",
-  "/club/hiyoshi-640.webp"
+  "/fonts/yujiboku.woff2",
+  "/club/shore.webp",
+  "/club/gym-640.webp",
+  "/club/bell-640.webp",
+  "/club/plate-640.webp",
+  "/club/lift-640.webp",
+  "/club/reach-640.webp",
+  "/club/bend-640.webp"
 ];
 
 async function installShell() {
@@ -46,6 +52,9 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/") || ["/version.json", "/ai-workouts", "/ai-workouts.md", "/llms.txt"].includes(url.pathname)) return;
 
+  // Video requests may use a partial response (206). Let the browser stream it.
+  // The independent poster is in the shell and remains visible when the clip is unavailable.
+  if (url.pathname === "/club/shore.mp4") return;
   if (request.mode === "navigate") {
     // A standalone credits document must never replace the cached workout app.
     const page = ["/credits", "/credits.html"].includes(url.pathname) ? "/credits" : "/";

@@ -22,11 +22,11 @@ export function FriendFeed({ checkins, localOnly, onReact, onProgress, ...paging
   }
   const dates = [...groups.keys()].sort((a, b) => b.localeCompare(a));
   const page = useMonthTurn(paging.month);
-  const photo = localOnly ? "mukogawa" : "hiyoshi";
+  const photo = localOnly ? "bend" : "lift";
   return (
     <section className="friend-feed">
       <header>
-        <h1>{localOnly ? "我的紀錄" : "好友動態"}</h1>
+        <h1><span>{localOnly ? "我的" : "好友"}</span>{localOnly ? "紀錄" : "動態"}</h1>
         <p>{localOnly ? "紀錄保存在這個瀏覽器，換裝置前記得備份。" : "這裡只會出現「今天有練」社團成員的紀錄。"}</p>
         <button className="activity-progress-link" onClick={onProgress}><ChartNoAxesColumn size={19} />我的訓練進度</button>
         <figure>
@@ -45,7 +45,7 @@ export function FriendFeed({ checkins, localOnly, onReact, onProgress, ...paging
           )) : (
             <div className="friend-feed__empty"><ClubMark />
               <p>{localOnly ? "這個月還沒有訓練紀錄。" : "這個月還沒有好友動態。"}</p>
-              <small>試著往前翻一個月，或用「今天有練」記下一次訓練。</small>
+              <small>試著往前翻一個月，或點封面的手寫標題記下一次訓練。</small>
             </div>
           )}
         </div>

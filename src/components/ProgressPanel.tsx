@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { ChartNoAxesColumn } from "lucide-react";
+import { ClubPhoto, Credit } from "./ClubPhoto";
 import { PersonalBest } from "./PersonalBest";
 import { BodyMassPanel } from "./BodyMassPanel";
 import { personalRecords } from "../lib/trainingStats";
@@ -34,6 +35,17 @@ export function ProgressPanel({ history, overview, loading, error, scope }: {
   const total = weeks.reduce((sum, week) => sum + week[metric], 0);
   if (error) return <p role="alert">個人紀錄未載入，請重試後再查看進度。</p>;
   if (loading && !history.length && !overview) return <p role="status">正在整理你的訓練紀錄…</p>;
+  if (!lifetime.sessionCount && !records.groups.length && !loading) {
+    return <div className="progress-start">
+      <figure>
+        <ClubPhoto name="bell" sizes="(max-width: 760px) 76vw, 396px" />
+        <figcaption><Credit name="bell" /></figcaption>
+      </figure>
+      <h3>從第一次打卡開始</h3>
+      <p>打卡後，這裡會整理近四週的訓練天數、時間和完成組數。記下每一組，就能追蹤各個動作的進步。</p>
+      <BodyMassPanel scope={scope} />
+    </div>;
+  }
   return <div className="progress-dashboard">
     <section className="report-weeks">
       <div className="report-heading"><h3>近四週</h3><span>{shortDate(weeks[0].start)} – {shortDate(weeks[3].end)} · 含今天</span></div>

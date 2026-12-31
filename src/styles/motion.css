@@ -3,6 +3,16 @@
 @keyframes enter-down { from { opacity: .1; translate: 0 -5px; } }
 @keyframes fade { from { opacity: .15; } to { opacity: 1; } }
 @keyframes develop { from { opacity: .25; clip-path: inset(0 0 7% 0); } to { opacity: 1; clip-path: inset(0); } }
+@keyframes expose-print {
+  from { clip-path: polygon(0 0, 100% 0, 100% 0, 0 0); scale: 1.06; }
+  48% { clip-path: polygon(0 0, 100% 0, 100% 58%, 0 71%); }
+  to { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); scale: 1; }
+}
+@keyframes month-type {
+  from { opacity: .3; translate: 0 .14em; clip-path: inset(-.3em -.2em 98%); }
+  to { opacity: 1; translate: none; clip-path: inset(-.3em -.2em -.3em); }
+}
+@keyframes note-stroke { from { stroke-dashoffset: 32; } to { stroke-dashoffset: 0; } }
 @keyframes open-sheet { from { opacity: .55; transform: translateY(22px); } to { opacity: 1; transform: none; } }
 @keyframes open-drawer { from { opacity: .65; transform: translateX(34px); } }
 @keyframes pencil { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
@@ -10,8 +20,19 @@
 @keyframes breathe { from { opacity: .5; } to { opacity: 1; } }
 
 @media (prefers-reduced-motion: no-preference) {
-  .login-hero__copy, .today-training, .friend-feed > header, .guide-heading { animation: arrive 335ms var(--ease); }
-  .workspace, .feed-pages, .exercise-browser, .guide-filters { animation: fade 330ms var(--ease); }
+  :is(.login-hero, .friend-feed header, .day-index) .club-photo[data-status="ready"] img { animation-name: expose-print; }
+  .login-hero h1 { animation: month-type .68s .13s var(--ease) both; }
+  .month-heading h2 > span:first-child { animation: month-type .4s var(--ease); }
+  .day-index__choices button svg path, .set-editor__complete[aria-pressed=true] path {
+    stroke-dasharray: 32;
+    animation: note-stroke .36s ease-out backwards;
+  }
+  .day-index__choices button svg path { animation-delay: .12s; }
+  .day-index__choices button:nth-child(2) svg path { animation-delay: .19s; }
+  .day-index__choices button:nth-child(3) svg path { animation-delay: .26s; }
+  .day-index__choices button:nth-child(4) svg path { animation-delay: .33s; }
+  .login-hero__copy, .friend-feed > header, .guide-heading { animation: arrive 335ms var(--ease); }
+  .feed-pages, .exercise-browser { animation: fade 330ms var(--ease); }
   .exercise-detail, .movement-guide-sheet .training-sheet__body, .activity-rail, .template-card--preview .template-preview-list,
   .interval-numbers, .workout-log { animation: fade 225ms var(--ease); }
   .workout-brief, .interval-title { animation: arrive 300ms var(--ease); }
@@ -25,16 +46,16 @@
   .day-stamp path { stroke-dasharray: 1; animation: pencil 440ms var(--ease); }
   .calendar-day--selected .calendar-day__number, .toast .club-mark, .set-editor__complete[aria-pressed=true] svg,
   .exercise-row-add:disabled .lucide-check, .movement-favorite[aria-pressed=true] svg, .session-reaction--active svg { animation: place 190ms var(--ease); }
-  .guide-plan-link small span { display: block; text-overflow: ellipsis; overflow: hidden; animation: arrive 210ms var(--ease); color: var(--leaf); }
+  .guide-plan-link small span { display: block; text-overflow: ellipsis; overflow: hidden; animation: arrive 210ms var(--ease); color: var(--navy); }
   .time-track path:last-child { transition: stroke-dashoffset 400ms linear; }
-  .app-loading:not(.app-loading--error) .club-mark { animation: breathe 950ms ease-in-out alternate infinite; }
+  .app-loading:not(.app-loading--error) .wordmark { animation: breathe 950ms ease-in-out alternate infinite; }
 }
 @media (hover: hover) and (pointer: fine) {
-  .brand .club-mark, .club-photo img { transition: scale var(--reveal) var(--ease); }
-  .brand:hover .club-mark, .club-photo:hover img { scale: 1.025; }
+  .brand .wordmark, .club-photo img { transition: scale var(--reveal) var(--ease); }
+  .brand:hover .wordmark, .club-photo:hover img { scale: 1.025; }
   button .lucide-arrow-right, a .lucide-arrow-right, button .lucide-chevron-right { transition: translate var(--tap) var(--ease); }
   :is(button:enabled, a):hover :is(.lucide-arrow-right, .lucide-chevron-right) { translate: 3px; }
-  .exercise-row-guide:hover strong, .profile-menu button:hover { color: var(--leaf); }
+  .exercise-row-guide:hover strong, .profile-menu button:hover { color: var(--navy); }
 }
 @media (max-width: 760px) and (prefers-reduced-motion: no-preference) {
   .checkin-drawer { animation-name: open-sheet; }
@@ -46,5 +67,5 @@
     scroll-behavior: auto !important;
   }
   .training-sheet::backdrop { animation: none; }
-  .club-photo:hover img, .brand:hover .club-mark { scale: 1; }
+  .club-photo:hover img, .brand:hover .wordmark { scale: 1; }
 }

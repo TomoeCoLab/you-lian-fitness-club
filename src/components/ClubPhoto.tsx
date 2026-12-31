@@ -1,10 +1,12 @@
 import { useState } from "react";
 
 export const clubPhotos = {
-  hiyoshi: { title: "日吉丘", alt: "四個人並肩跑過樹蔭下的緩坡", height: 901, credit: "chia ying Yang" },
-  yuandong: { title: "竹東・員崠國小", alt: "員崠國小樹下的紅色跑道和遠處草地", height: 1067, credit: "Taiwankengo" },
-  tokyo: { title: "東京・國立霞丘陸上競技場", alt: "紅土色田徑跑道上的白線與第五道標記", height: 1067, credit: "Kentaro Ohno" },
-  mukogawa: { title: "尼崎・武庫川", alt: "跑者沿著武庫川河堤小徑慢跑，遠處有一座橋", height: 1200, credit: "Hirojin taja" },
+  gym: { title: "場館晨光", alt: "挑高的球場灑進一片晨光，運動者在紅黃地板交界向一側伸展", height: 2844, credit: "Artem Podrez" },
+  bell: { title: "一只啞鈴", alt: "啞鈴在地墊上投下長長的影子", height: 1067, credit: "Hebert Santos" },
+  plate: { title: "重量片與日光", alt: "一片槓片和一只啞鈴放在斜照的陽光下", height: 2404, credit: "Anete Lusina" },
+  lift: { title: "舉重練習", alt: "訓練者把槓鈴扛上肩，屈膝下蹲", height: 2409, credit: "Leon Mart" },
+  reach: { title: "握住重量", alt: "一束側光照亮握著啞鈴的手掌與前臂", height: 2400, credit: "Dishant Babariya" },
+  bend: { title: "熱身時間", alt: "陽光下，訓練者在水泥牆邊俯身伸展", height: 2400, credit: "KoolShooters" },
 };
 export type PhotoName = keyof typeof clubPhotos;
 

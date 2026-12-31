@@ -11,6 +11,7 @@ for (const width of [390,1366]) test(`AI prompt, validation, append, custom reus
   await page.getByRole('button',{name:'健身指引',exact:true}).filter({visible:true}).first().click();
   await page.getByPlaceholder('搜尋動作、部位或器材').fill('徒手深蹲');
   await page.getByRole('button',{name:'加入徒手深蹲',exact:true}).click();
+  await page.getByRole("button", { name: "新增", exact: true }).click();
   await page.getByRole('button',{name:'請 AI 設計課表',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'請 AI 設計課表',exact:true});
   await expect(dialog.getByText('今天只有 30 分鐘，想練核心，肩頸有點緊。',{exact:true})).toBeVisible();

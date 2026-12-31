@@ -60,6 +60,8 @@ test("mobile views keep separate positions and Back closes the innermost guide, 
   await expect(page).toHaveURL(/#\/guide$/);
   await button(page, "日曆").click();
   await expect.poll(() => position(page)).toBe(300);
+  await button(page, "日曆").click();
+  await button(page, "今天想怎麼練？").click();
   await button(page, "核心控制").click();
   await expect(page.getByLabel("使用情境")).toHaveValue("核心活動");
   await expect(page.locator(".template-card").first()).toBeVisible();
@@ -127,7 +129,7 @@ test("backup counts templates, custom exercises and a draft, skips duplicate imp
   await expect(page.locator(".template-card h3")).toHaveText("慢走測試");
   await button(page, "關閉課表與進度").click();
   await search(page).fill("跑步機");
-  await expect(page.locator(".mobile-filter-row")).toContainText("1 個動作");
+  await expect(page.locator(".filter-summary")).toContainText("1 個動作");
   await expect(page.locator(".exercise-list__empty")).toHaveCount(0);
   await expect(page.locator(".custom-movement-row")).toHaveCount(1);
   await button(page, "收藏跑步機").click();
@@ -178,7 +180,7 @@ test("cross-day checkout uses the original date, re-opens after deferral and car
 
 test("closing a local check-in keeps the photo, reload requests reselection, and discard clears only the draft", async ({ page }) => {
   await open(page);
-  await button(page, "今天有練").click();
+  await button(page, "記下今天").click();
   await page.getByRole("radio", { name: /一般紀錄/ }).click();
   const note = page.getByPlaceholder("今天的狀態如何？");
   await note.fill("草稿照片測試");
@@ -188,17 +190,17 @@ test("closing a local check-in keeps the photo, reload requests reselection, and
   });
   await expect(page.locator(".photo-preview img")).toBeVisible();
   await button(page, "保留草稿").click();
-  await button(page, "今天有練").click();
+  await button(page, "記下今天").click();
   await expect(page.locator(".photo-preview img")).toBeVisible();
   await expect(note).toHaveValue("草稿照片測試");
   await page.reload({ waitUntil: "domcontentloaded" });
-  await button(page, "今天有練").click();
+  await button(page, "記下今天").click();
   await expect(page.getByRole("alert")).toContainText("照片未跨頁保存");
   await expect(button(page, "完成打卡")).toBeDisabled();
   await button(page, "略過照片").click();
   await button(page, "捨棄打卡草稿").click();
   await button(page, "確認捨棄").click();
-  await button(page, "今天有練").click();
+  await button(page, "記下今天").click();
   await page.getByRole("radio", { name: /一般紀錄/ }).click();
   await expect(note).toHaveValue("");
   await expect(page.locator(".photo-preview img")).toHaveCount(0);

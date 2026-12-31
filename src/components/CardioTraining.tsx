@@ -1,6 +1,6 @@
 import { TimeTrack } from "./TimeTrack";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { Check, ChevronRight, Pause, PencilLine, Play, RotateCcw, Settings2, SkipBack, SkipForward } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Pause, PencilLine, Play, RotateCcw, Settings2, SkipBack, SkipForward } from "lucide-react";
 import { clockLabel, durationLabel, displayMetrics, hasMetrics, metricsFromNote, metricsLabel, metricParts, timedRecording, treadmillSummary } from "../lib/cardio";
 import { itemKey, phaseLabels, canCompleteSet } from "../lib/workoutPlan";
 import { todayKey } from "../lib/date";
@@ -142,7 +142,8 @@ export function CardioTraining({ scope, date, items, index, timer, onTimer, onCo
       : <div className="interval-next"><span>{unfinished ? "仍有未完成的動作" : "最後一段"}</span></div>}
     <div className="interval-tools">
       <button onClick={() => setNotes(notesOpen ? "" : entry.id)} aria-expanded={notesOpen}><PencilLine size={17} />{notesOpen ? "收起備註" : "寫下本段備註"}</button>
-      <button disabled={!!timer || entry.completed} onClick={() => setEditing(editing ? "" : entry.id)} aria-expanded={editing}><Settings2 size={17} />本段設定</button>
+      {!timer && !entry.completed && <button onClick={() => setEditing(editing ? "" : entry.id)} aria-expanded={editing}><Settings2 size={17} />本段設定</button>}
+      {timer && resting && <button onClick={() => onTimer(adjustTimer(timer, "extend"))}>再休 15 秒</button>}
     </div>
     {notesOpen && <textarea aria-label="本次動作備註" maxLength={200} rows={2} placeholder="記錄本段的感受或調整" value={item.sessionNote ?? ""}
       onChange={e => onCommit(items.map(m => m === item ? { ...m, sessionNote: e.target.value } : m))} />}
@@ -156,20 +157,26 @@ export function CardioTraining({ scope, date, items, index, timer, onTimer, onCo
           return true;
         }} />
     </div>}
-    <div className="timer-options">
-      <label><input type="checkbox" checked={auto} onChange={e => {
-        if (e.target.checked && timer && seconds === 0) onTimer({ ...timer, deadline: Date.now() });
-        setAuto(e.target.checked);
-      }} />自動換段</label>
-      <label><input type="checkbox" disabled={wake === "unsupported"} checked={keepAwake && wake !== "unsupported"}
-        onChange={e => setKeepAwake(e.target.checked)} />保持螢幕亮起</label>
-    </div>
-    {wake === "unsupported" ? <p className="timer-message">此瀏覽器不支援保持亮屏。</p> :
-      wake === "blocked" && <p className="timer-message" role="status">系統已停止保持亮屏，倒數仍會繼續。</p>}
-    {timer && <div className="interval-tools">
-      <button type="button" onClick={() => { setConfirm(""); onTimer(null); }}><RotateCcw size={17} />{resting ? "停止休息倒數" : "重設本段計時"}</button>
-      {resting && <button onClick={() => onTimer(adjustTimer(timer, "extend"))}>再休 15 秒</button>}
-    </div>}
+    <details className="workout-settings interval-settings">
+      <summary>
+        <Settings2 size={17} /><span>計時選項</span>
+        <small>{auto ? "自動換段" : "手動換段"}{wake === "active" ? " · 亮屏中" : ""}</small>
+        <ChevronDown size={17} />
+      </summary>
+      <div className="timer-options">
+        <label><input type="checkbox" checked={auto} onChange={e => {
+          if (e.target.checked && timer && seconds === 0) onTimer({ ...timer, deadline: Date.now() });
+          setAuto(e.target.checked);
+        }} />自動換段</label>
+        <label><input type="checkbox" disabled={wake === "unsupported"} checked={keepAwake && wake !== "unsupported"}
+          onChange={e => setKeepAwake(e.target.checked)} />保持螢幕亮起</label>
+      </div>
+      {wake === "unsupported" && <p className="timer-message">此瀏覽器不支援保持亮屏。</p>}
+      {timer && <button type="button" className="reset-timer" onClick={() => { setConfirm(""); onTimer(null); }}>
+        <RotateCcw size={17} />{resting ? "停止休息倒數" : "重設本段計時"}
+      </button>}
+    </details>
+    {wake === "blocked" && <p className="timer-message" role="status">系統已停止保持亮屏，倒數仍會繼續。</p>}
     {entry.completed && !resting && <button className="text-action" onClick={() => {
       if (onCommit(fields({ completed: false, actualSeconds: undefined }))) onTimer(null);
     }}>取消完成本段</button>}

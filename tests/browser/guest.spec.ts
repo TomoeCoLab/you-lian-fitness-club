@@ -137,6 +137,7 @@ for (const width of [390, 1366]) test(`past sets, rest adjustment and per-moveme
   } else {
     await page.getByRole("button", { name: "前往訓練", exact: true }).click();
   }
+  await page.locator(".workout-settings > summary").click();
   const rest = page.getByLabel("組間休息秒數");
   await expect(rest).toHaveValue("75");
   await rest.fill("90");

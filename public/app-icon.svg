@@ -1,8 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">
-  <rect width="80" height="80" fill="#1e4035"/>
-  <g transform="translate(9 16) rotate(-24 31 24)" fill="none" stroke="#faf9f3">
-    <path d="M40 7H22a17 17 0 0 0 0 34h18a17 17 0 0 0 16.7-20" stroke-width="4.3"/>
-    <path d="M47 16a10 10 0 0 0-7-3H22a11 11 0 0 0 0 22h18a11 11 0 0 0 10.7-13" stroke-width="3.2"/>
-    <circle cx="52.7" cy="12.5" r="4.6" fill="#ed8963" stroke="none"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="#ffffff" role="img" aria-label="有練 YOU LIAN"><path fill="#171b21" d="M0 0H512V512H0Z"/><g transform="translate(73 109) scale(2.95)"><g transform="translate(11 0) skewX(-6)"><path d="M0 17H6V10H12V34H6V27H0Z M15 5H24V39H15Z"/><path d="M23 16H89V28H23Z"/><g transform="translate(112 0) scale(-1 1)"><path d="M0 17H6V10H12V34H6V27H0Z M15 5H24V39H15Z"/></g><path d="M53 0H70C62 30 41 56 10 72L2 60Q40 38 53 0Z"/><path d="M31 37H93V88Q93 99 82 99H64L61 89H79V48H41V99H27V42Z M40 55H80V64H40Z M40 71H80V80H40Z"/></g></g></svg>

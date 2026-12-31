@@ -10,21 +10,21 @@ async function guest(page: Page, width = 390, height = 844) {
   await expect(page.locator(".today-training")).toBeVisible();
 }
 
-test("the photo journal waits for opt-in, respects manual selection and leaves the journal accessible by keyboard", async ({ page }) => {
+test("the journal cover respects reduced motion and leaves the calendar and day index accessible by keyboard", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.clock.install();
   await guest(page, 1440, 900);
-  const photo = page.locator(".photo-journal .club-photo");
-  await expect(photo).toHaveAttribute("data-photo", "yuandong");
-  await page.clock.fastForward(10000);
-  await expect(photo).toHaveAttribute("data-photo", "yuandong");
-  await button(page, "自動換圖").click();
-  await page.clock.fastForward(10000);
-  await expect(photo).toHaveAttribute("data-photo", "mukogawa");
-  await button(page, "上一張訓練照片").click();
-  await page.clock.fastForward(10000);
-  await expect(photo).toHaveAttribute("data-photo", "yuandong");
-  await expect(button(page, "自動換圖")).toHaveAttribute("aria-pressed", "false");
+  const film = page.locator(".cover-film video");
+  await expect(film).toHaveAttribute("poster", "/club/shore.webp");
+  expect(await film.evaluate((el: HTMLVideoElement) => el.paused && el.muted && el.playsInline)).toBe(true);
+  await expect(button(page, "播放封面影片")).toBeVisible();
+  await expect(button(page, "換照片")).toHaveCount(0);
+  await expect(page.locator(".site-header").getByRole("button", { name: "今天有練" })).toHaveCount(0);
+  const headline = button(page, "今天想怎麼練？");
+  await headline.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "今天的訓練" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(headline).toBeFocused();
   await button(page, "上個月").click();
   await button(page, "今天").click();
   await expect(page.locator(".calendar-day[aria-current=date]")).toHaveAttribute("aria-pressed", "true");
@@ -33,6 +33,8 @@ test("the photo journal waits for opt-in, respects manual selection and leaves t
   await profile.focus();
   await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("menuitem", { name: "資料備份與通知" })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "今天有練" })).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("menuitem", { name: "攝影與字體授權" })).toBeFocused();
   await page.keyboard.press("Escape");
@@ -62,7 +64,9 @@ test("custom and built-in rows support continuous selection, keyboard reordering
   const plan = page.locator(".workout-plan-sheet");
   const rows = plan.locator(".plan-exercise");
   await expect(rows).toHaveCount(3);
-  const number = rows.first().locator("h3 span");
+  const jump = rows.first().getByRole("heading").getByRole("button");
+  await expect(jump).toHaveAccessibleName(/^01.*前往此動作$/);
+  const number = jump.locator("span:first-child");
   await expect(number).toHaveText("01");
   expect(await number.evaluate(el => {
     const text = document.createRange();
@@ -72,6 +76,8 @@ test("custom and built-in rows support continuous selection, keyboard reordering
   expect(await plan.locator(".plan-tools").evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   await button(page, "拖曳排序農夫走路").press("Alt+ArrowUp");
   await expect(rows.first()).toContainText("農夫走路");
+  await expect(button(page, "移除農夫走路")).toHaveCount(0);
+  await rows.first().locator(".plan-details-trigger").click();
   await button(page, "移除農夫走路").click();
   await expect(rows).toHaveCount(2);
   await button(page, "復原剛才移除的動作").click();
@@ -79,6 +85,26 @@ test("custom and built-in rows support continuous selection, keyboard reordering
   expect(await plan.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   await button(page, "關閉今日課表").click();
   await expect(search(page)).toHaveValue("槓鈴臥推");
+});
+
+test("creating an exercise preserves the search and lets the next movement be added immediately", async ({ page }) => {
+  await guest(page);
+  await button(page, "健身指引").click();
+  await search(page).fill("槓鈴臥推");
+  await button(page, "新增").click();
+  await button(page, "自訂動作").click();
+  const editor = page.getByRole("dialog", { name: "建立自訂動作" });
+  await editor.getByLabel("動作名稱").fill("彈力帶暖肩");
+  await button(page, "加入今日訓練").click();
+  await expect(button(page, "今日課表 · 1")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(search(page)).toHaveValue("槓鈴臥推");
+  await button(page, "加入槓鈴臥推").click();
+  await button(page, "今日課表 · 2").click();
+  const movements = page.locator(".plan-exercise h3");
+  await expect(movements).toHaveCount(2);
+  await expect(movements.first()).toContainText("彈力帶暖肩");
+  await expect(movements.last()).toContainText("槓鈴臥推");
 });
 
 test("the compact timer expands on demand and the running workout cannot cover the landscape index", async ({ page }) => {
@@ -121,7 +147,7 @@ test.describe("Missing assets without an existing offline cache", () => {
     await page.goto("/#/guide", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("alert")).toContainText("目前無法載入");
     await page.unroute("**/api/config");
-    await page.route("**/club/hiyoshi-*.webp", route => route.abort());
+    await page.route("**/club/gym-*.webp", route => route.abort());
     await button(page, "重新嘗試").click();
     await expect(page.locator(".login-hero .club-photo")).toHaveAttribute("data-status", "failed");
     await page.route("**/exercise-guides/preview/*", route => route.abort());
@@ -140,7 +166,9 @@ test("the journal counts sessions and training days separately and makes today's
   await page.emulateMedia({ reducedMotion: "reduce" });
   await guest(page);
   for (const count of [1, 2]) {
-    await button(page, "今天有練").click();
+    await button(page, "日曆").click();
+    await button(page, "今天想怎麼練？").click();
+    await button(page, "練完了，來打卡").click();
     await button(page, "完成打卡").click();
     await expect(page.locator(".toast")).toContainText("今天也有練");
     await expect(page.locator(".calendar-foot")).toContainText("這個月練了 1 天");
@@ -175,7 +203,148 @@ test("native file pickers only accept taps inside the visible photo and import c
   await page.getByRole("menuitem", { name: "資料備份與通知" }).click();
   await checkPicker(".backup-import");
   await page.keyboard.press("Escape");
-  await button(page, "今天有練").click();
+  await page.locator(".profile-trigger").click();
+  await page.getByRole("menuitem", { name: "今天有練" }).click();
   await page.getByRole("radio", { name: /一般紀錄/ }).click();
   await checkPicker(".photo-input");
+});
+
+test("the film remains pinned as the journal slides over it and a manual pause survives scrolling", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await guest(page);
+  const cover = page.locator(".journal-opening");
+  const sheet = page.locator(".journal-sheet");
+  const initial = (await sheet.boundingBox())!.y;
+  const film = cover.locator("video");
+  const supported = await film.evaluate((v: HTMLVideoElement) => !!v.canPlayType('video/mp4; codecs="avc1.4D401F"'));
+  if (supported) {
+    await button(page, "暫停封面影片").click();
+    await expect(button(page, "播放封面影片")).toBeVisible();
+  }
+  await page.evaluate(y => window.scrollTo(0, y), Math.floor(initial / 3));
+  await expect.poll(async () => (await sheet.boundingBox())!.y).toBeLessThan(initial * .7);
+  expect((await cover.boundingBox())!.y).toBeCloseTo(0);
+  await page.evaluate(y => window.scrollTo(0, y), initial);
+  await expect(page.locator(".ink-title")).toBeHidden();
+  await expect(page.locator(".cover-play")).toBeHidden();
+  await button(page, "日曆").click();
+  await expect(button(page, "今天想怎麼練？")).toBeInViewport();
+  expect(await film.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+  if (supported) {
+    await button(page, "播放封面影片").click();
+    await expect(button(page, "暫停封面影片")).toBeVisible();
+  }
+});
+
+test("landscape keeps the cover controls and the active routine above the bottom navigation", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await guest(page, 568, 320);
+  await button(page, "今天想怎麼練？").click();
+  await button(page, "自己選動作").click();
+  await button(page, "加入原地踏步").click();
+  await button(page, "日曆").click();
+  const nav = page.locator(".mobile-nav");
+  const plan = page.locator(".today-plan");
+  const pause = button(page, "播放封面影片");
+  for (const control of [plan, pause]) {
+    await expect(control).toBeInViewport({ ratio: 1 });
+    expect((await control.boundingBox())!.y + (await control.boundingBox())!.height).toBeLessThan((await nav.boundingBox())!.y);
+  }
+  await plan.click();
+  await button(page, "查看今日課表").click();
+  await expect(page.locator(".workout-plan-sheet")).toContainText("原地踏步");
+});
+
+test("the day index still opens on the poster when the cover film cannot load", async ({ page }) => {
+  await page.route("**/club/shore.mp4", route => route.abort());
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await guest(page);
+  await expect(page.locator(".cover-film img")).toHaveAttribute("src", "/club/shore.webp");
+  await expect(page.locator(".cover-play")).toHaveCount(0);
+  await button(page, "今天想怎麼練？").click();
+  await button(page, "自己選動作").click();
+  await expect(search(page)).toBeVisible();
+});
+
+test("exercise filters preview a count, cancel cleanly and keep the applied choice on reload", async ({ page }) => {
+  await guest(page);
+  await button(page, "健身指引").click();
+  const list = page.locator(".exercise-list-row");
+  const count = await list.count();
+  expect(count).toBeGreaterThan(100);
+  await button(page, "篩選").click();
+  const dialog = page.getByRole("dialog", { name: "篩選動作" });
+  await dialog.getByRole("button", { name: "胸", exact: true }).click();
+  await dialog.locator(".equipment-card").filter({ hasText: "啞鈴" }).click();
+  const apply = dialog.locator(".primary-button");
+  const n = Number((await apply.innerText()).match(/\d+/)?.[0]);
+  expect(n).toBeGreaterThan(0);
+  expect(n).toBeLessThan(count);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(list).toHaveCount(count);
+  await button(page, "篩選").click();
+  await dialog.getByRole("button", { name: "胸", exact: true }).click();
+  await dialog.locator(".equipment-card").filter({ hasText: "啞鈴" }).click();
+  await apply.click();
+  await expect(list).toHaveCount(n);
+  await expect(page.locator(".filter-summary")).toContainText("胸、啞鈴");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(list).toHaveCount(n);
+  await button(page, "重設").click();
+  await expect(list).toHaveCount(count);
+});
+
+test("last set deletion offers a reachable undo, including on a short phone", async ({ page }) => {
+  await guest(page, 320, 568);
+  await button(page, "健身指引").click();
+  await search(page).fill("槓鈴臥推");
+  await button(page, "加入槓鈴臥推").click();
+  await button(page, "開始訓練").click();
+  await page.getByLabel("第 1 組重量").fill("32.5");
+  await expect(button(page, "刪除第 1 組")).toBeHidden();
+  await expect(page.locator(".plate-calculator")).toBeHidden();
+  const rows = page.locator(".set-editor__row");
+  await expect(rows).toHaveCount(3);
+  await button(page, "編輯組數").click();
+  await button(page, "刪除第 3 組").click();
+  await expect(rows).toHaveCount(2);
+  await button(page, "復原剛才刪除的內容").click();
+  await expect(rows).toHaveCount(3);
+  for (let i = 3; i > 0; i--) {
+    await button(page, "刪除第 " + i + " 組").click();
+  }
+  await expect(page.locator(".guide-empty-undo")).toBeInViewport();
+  const undo = button(page, "復原剛才刪除的內容");
+  await expect(undo).toBeInViewport();
+  await undo.click();
+  await expect(undo).toHaveCount(0);
+  await page.locator(".guide-start").click();
+  await expect(rows).toHaveCount(1);
+  await expect(page.getByLabel("第 1 組重量")).toHaveValue("32.5");
+});
+
+test("the schedule, progress and template library are separate keyboard-accessible views", async ({ page }) => {
+  await guest(page);
+  await button(page, "健身指引").click();
+  await button(page, "課表與進度").click();
+  const tab = (name: string) => page.getByRole("tab", { name, exact: true });
+  await tab("課表庫").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(tab("一週安排")).toBeFocused();
+  await expect(page.locator(".weekly-plan select")).toHaveCount(7);
+  await expect(page.locator(".template-grid")).toBeHidden();
+  await page.keyboard.press("End");
+  await expect(tab("訓練進度")).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".weekly-plan")).toBeHidden();
+  await page.keyboard.press("Home");
+  await expect(tab("課表庫")).toBeFocused();
+  const preview = button(page, "查看課表").first();
+  await expect(button(page, "複製")).toHaveCount(0);
+  await preview.click();
+  await expect(page.locator(".template-card--preview h3")).toBeFocused();
+  await expect(button(page, "複製")).toBeInViewport();
+  await button(page, "收起課表").click();
+  await expect(preview).toBeFocused();
+  await expect(button(page, "複製")).toHaveCount(0);
 });

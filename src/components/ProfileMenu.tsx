@@ -1,4 +1,4 @@
-import { Camera, ChevronDown, LogOut, Settings2 } from "lucide-react";
+import { Camera, ChevronDown, LogOut, PenLine, Settings2 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { User } from "../types";
 import { Avatar } from "./Avatar";
@@ -6,11 +6,12 @@ import { Avatar } from "./Avatar";
 type ProfileProps = {
   user: User;
   localOnly: boolean;
+  onCheckin: () => void;
   onManage: () => void;
   onLogout: () => void;
 };
 
-export function ProfileMenu({ user, localOnly, onManage, onLogout }: ProfileProps) {
+export function ProfileMenu({ user, localOnly, onCheckin, onManage, onLogout }: ProfileProps) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -67,6 +68,9 @@ export function ProfileMenu({ user, localOnly, onManage, onLogout }: ProfileProp
         </div>
         <button role="menuitem" tabIndex={-1} onClick={() => { dismiss(); onManage(); }}>
           <Settings2 size={18} />{localOnly ? "資料備份與通知" : "同步與通知"}
+        </button>
+        <button role="menuitem" tabIndex={-1} onClick={() => { dismiss(); onCheckin(); }}>
+          <PenLine size={18} />今天有練
         </button>
         <a role="menuitem" tabIndex={-1} href="/credits" target="_blank" rel="noopener noreferrer" onClick={dismiss}>
           <Camera size={18} />攝影與字體授權

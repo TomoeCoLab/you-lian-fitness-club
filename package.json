@@ -7,6 +7,7 @@
     "test": "npm run content:check && node --experimental-strip-types --import ./tests/resolve-ts.mjs --test tests/*.test.ts tests/*.test.mjs",
     "test:browser": "playwright test",
     "dev": "vite",
+    "assets:brand": "node scripts/build-brand.mjs",
     "assets:guides": "node scripts/build-guide-assets.mjs",
     "content:build": "node scripts/build-exercise-content.mjs",
     "content:check": "node scripts/build-exercise-content.mjs --check",

@@ -1,5 +1,5 @@
 import { completedExercises, workoutTitle } from "./lib/recordDisplay";
-import { Check, CircleAlert, Plus, X } from "lucide-react";
+import { Check, CircleAlert, PenLine, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ApiError, api } from "./lib/api";
 import { dateFromKey, dateKey, monthKey, shiftMonth, todayKey } from "./lib/date";
@@ -12,7 +12,7 @@ import { Brand, ClubMark } from "./components/Brand";
 import { Calendar } from "./components/Calendar";
 import { CheckinDrawer } from "./components/CheckinDrawer";
 import { FriendFeed } from "./components/FriendFeed";
-import { HeroCarousel } from "./components/HeroCarousel";
+import { JournalCover } from "./components/JournalCover";
 import { LoginScreen } from "./components/LoginScreen";
 import { isCardioSequence } from "./lib/cardio";
 import { StaleWorkoutDialog } from "./components/StaleWorkoutDialog";
@@ -166,7 +166,11 @@ function App() {
     if (window.location.hash !== hash) {
       if (window.history.state?.youLianOverlay) window.history.replaceState(null, "", hash);
       else window.history.pushState(null, "", hash);
-    } else if (!action && currentView.current === next) window.scrollTo({ top: 0, behavior: "instant" });
+    }
+    if (!action && currentView.current === next) {
+      scrollPositions.current[next] = 0;
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
   };
 
   const loadCalendar = useCallback(async (activeMonth: Date) => {
@@ -323,17 +327,19 @@ function App() {
     setSelectedDate(dateKey(next));
   };
 
-  const selectCalendarDate = (date: string) => {
+  const selectCalendarDate = (date: string, target: "entry" | "day" = "entry") => {
     if (toast?.date) setToast(null);
     const selected = dateFromKey(date);
     if (monthKey(selected) !== monthKey(month)) setMonth(new Date(selected.getFullYear(), selected.getMonth(), 1));
     setSelectedDate(date);
     requestAnimationFrame(() => {
-      const rail = document.querySelector(".journal-page .activity-rail");
-      const item = rail?.querySelector(".activity-row, .activity-empty");
-      if (!item || item.getBoundingClientRect().bottom <= window.innerHeight - 76) return;
+      // Today locates a date (including the last week of a long month).
+      // Tapping a date or the cover recap brings its first entry into view.
+      const item = document.querySelector(target === "day"
+        ? ".calendar-day[aria-current=date]"
+        : ".journal-page .activity-rail :is(.activity-row, .activity-empty)");
       const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      item.scrollIntoView({ behavior: reduced ? "instant" : "smooth", block: "nearest" });
+      item?.scrollIntoView({ behavior: reduced ? "instant" : "smooth", block: "nearest" });
     });
   };
 
@@ -516,8 +522,7 @@ function App() {
         <Brand onHome={() => navigate("calendar")} />
         <Navigation view={view} localOnly={localOnly} onSelect={navigate} />
         <div className="site-header__actions">
-          <button className="primary-button" onClick={openTodayCheckin}><Plus size={17} />今天有練</button>
-          <ProfileMenu user={user} localOnly={localOnly} onManage={() => setDataOpen(true)} onLogout={() => void logout()} />
+          <ProfileMenu onCheckin={openTodayCheckin} user={user} localOnly={localOnly} onManage={() => setDataOpen(true)} onLogout={() => void logout()} />
         </div>
       </header>
       {loadWorkout("unclaimed").items.length > 0 && workout.items.length === 0 ? <button className="legacy-draft-banner" onClick={() => setDataOpen(true)}>找到舊版訓練草稿，請確認身分後恢復</button> : null}
@@ -525,25 +530,32 @@ function App() {
       {guideError && <div className="load-failure" role="alert"><CircleAlert size={20} />課表與進度暫時載入失敗。<button onClick={() => void loadGuideData()}>重試</button></div>}
       {view === "calendar" ? (
         <main key="calendar" className="journal-page">
-          <div className="journal-opening">
-            <HeroCarousel />
-            <TodayTraining today={today} sessionsToday={sessionsToday} onShowToday={() => selectCalendarDate(today)}
+          <JournalCover>
+            <TodayTraining onCheckin={openTodayCheckin} today={today} sessionsToday={sessionsToday} onShowToday={() => selectCalendarDate(today)}
               storageScope={storageScope} workout={workout} templates={templates} loading={guideDataLoading} failed={guideError}
               onBegin={beginToday} onGuide={action => navigate("guide", action)} />
+          </JournalCover>
+          <div className="journal-sheet">
+            <svg className="journal-edge" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M0 23C225 36 468 28 744 8Q998 -10 1200 18V60H0Z" />
+            </svg>
+            {calendarError ? calendarFailure : <div aria-busy={calendarLoading} className={`workspace${calendarLoading ? " workspace--loading" : ""}`}>
+              <Calendar
+                userId={user.id}
+                month={month}
+                checkins={checkins}
+                selectedDate={selectedDate}
+                onSelectDate={selectCalendarDate}
+                onPreviousMonth={() => changeMonth(-1)}
+                onNextMonth={() => changeMonth(1)}
+                onToday={() => selectCalendarDate(todayKey(), "day")}
+              />
+              <div className="journal-notes">
+                <ActivityRail key={selectedDate} date={selectedDate} checkins={selectedCheckins} localOnly={localOnly} onReact={updateReaction} />
+                {selectedDate === today && <button className="write-today" onClick={openTodayCheckin}><PenLine size={16} />記下今天</button>}
+              </div>
+            </div>}
           </div>
-          {calendarError ? calendarFailure : <div aria-busy={calendarLoading} className={`workspace${calendarLoading ? " workspace--loading" : ""}`}>
-            <Calendar
-              userId={user.id}
-              month={month}
-              checkins={checkins}
-              selectedDate={selectedDate}
-              onSelectDate={selectCalendarDate}
-              onPreviousMonth={() => changeMonth(-1)}
-              onNextMonth={() => changeMonth(1)}
-              onToday={() => selectCalendarDate(todayKey())}
-            />
-            <ActivityRail key={selectedDate} date={selectedDate} checkins={selectedCheckins} localOnly={localOnly} onReact={updateReaction} />
-          </div>}
         </main>
       ) : view === "activity" ? <main key="activity" className="activity-page">
         {calendarError ? calendarFailure : <FriendFeed onProgress={() => setProgressOpen(true)} month={month} checkins={checkins} localOnly={localOnly} onReact={updateReaction} onPreviousMonth={() => changeMonth(-1)} onNextMonth={() => changeMonth(1)} onToday={showCurrentActivityMonth} />}</main> : (

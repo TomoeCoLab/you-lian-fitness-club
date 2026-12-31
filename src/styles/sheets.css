@@ -68,7 +68,7 @@
 .diagram-viewer__tools { display: flex; gap: var(--space-1); align-items: center; justify-content: center; padding-block: 5px; font-variant-numeric: tabular-nums; }
 .diagram-viewer__tools button { font-size: 1.25rem; line-height: 1; }
 .diagram-viewer__tools button:last-child { font-size: var(--small); }
-.diagram-viewer__stage { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); touch-action: none; overflow: hidden; user-select: none; background: var(--ivory); cursor: grab; }
+.diagram-viewer__stage { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); touch-action: none; overflow: hidden; user-select: none; background: var(--stone); cursor: grab; }
 .diagram-viewer__stage img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 .diagram-viewer__hint { padding: 12px var(--inside) max(12px, var(--safe-bottom)); text-align: center; font-size: var(--caption); color: var(--muted); }
 .diagram-reading { margin-inline: auto; width: min(100%, 690px); }
@@ -117,35 +117,39 @@
 .plan-tools, .plan-exercise header, .plan-exercise__actions { display: flex; align-items: center; }
 .plan-tools { justify-content: space-between; gap: var(--space-3); border-top: 1px solid var(--rule); }
 .plan-tools .plan-add { flex: none; padding-inline: 0; white-space: nowrap; }
-.plan-exercise { padding: 15px 0 8px; border-top: 1px solid var(--edge); transition: opacity var(--tap), background-color var(--tap); }
-.plan-exercise.is-dragging { opacity: .55; background: var(--ivory); }
+.plan-exercise { padding: 12px 0; border-top: 1px solid var(--rule); transition: opacity var(--tap), background-color var(--tap); }
+.plan-exercise.is-dragging { opacity: .55; background: var(--stone); }
 .plan-exercise.is-drop-target { box-shadow: 0 -2px var(--clay); background: var(--wash); }
 .plan-drag-handle { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; color: var(--muted); margin-left: -12px; }
-.plan-exercise header { gap: 6px; align-items: flex-start; }
-.plan-exercise header > small { min-height: var(--hit); display: flex; align-items: center; white-space: nowrap; }
-.plan-exercise h3 {
+.plan-exercise header { gap: 6px; align-items: center; }
+.plan-exercise__title { flex: 1; min-width: 0; }
+.plan-exercise h3 { font-size: 1.25rem; }
+.plan-exercise h3 button {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
-  align-items: start;
-  flex: 1;
-  min-width: 0;
-  gap: 10px;
-  font-size: 1.25rem;
-  padding-block: max(0px, (var(--hit) - 1.45em) / 2);
+  align-items: baseline;
+  justify-content: start;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  padding: 7px 0;
 }
 .plan-exercise h3 span { white-space: nowrap; color: var(--rust); font-weight: 450; font-variant-numeric: tabular-nums; }
-.plan-exercise header > button:last-child { padding: 0 2px; flex-shrink: 0; font-size: var(--caption); }
-.plan-exercise .training-context-note { margin: 0 0 10px; }
+.plan-details-trigger { padding: 0; flex-shrink: 0; }
+.plan-details-trigger[aria-expanded=true] svg { rotate: 180deg; }
+.plan-exercise__title p { font-size: var(--small); line-height: 1.62; color: var(--muted); margin: 0 0 8px; font-variant-numeric: tabular-nums; }
+.plan-exercise .training-context-note { margin: 10px 0; }
 .plan-exercise ul { list-style: none; padding: 0; }
 .plan-exercise li { display: grid; grid-template-columns: 55px minmax(0,1fr) 54px; gap: 6px; align-items: baseline; font-variant-numeric: tabular-nums; padding-block: 6px; border-top: 1px solid var(--rule); line-height: 1.65; }
 .plan-exercise li span:first-child, .plan-exercise li span:last-child { color: var(--muted); font-size: var(--caption); }
 .plan-exercise li span:last-child { text-align: right; }
-.plan-exercise li[data-completed=true] span:last-child { color: var(--leaf); font-weight: 500; }
+.plan-exercise li[data-completed=true] span:last-child { color: var(--navy); font-weight: 500; }
 .plan-exercise li[data-completed=true] span:last-child::before { content: "✓ "; }
 .plan-exercise__actions { gap: 10px; margin-top: var(--space-1); }
 .plan-exercise__actions button { padding-inline: var(--space-1); font-size: var(--small); }
 .plan-exercise__actions button:last-child { margin-left: auto; color: var(--rust); }
-.workout-plan-sheet .training-sheet__body > .plan-add { width: 100%; margin-block: var(--space-3); border: 1px dashed var(--olive); text-decoration: none; }
+.workout-plan-sheet .training-sheet__body > .plan-add { width: 100%; margin-block: var(--space-3); border: 1px dashed var(--slate); text-decoration: none; }
 .template-save-disclosure { border-top: 1px solid var(--rule); padding-top: 5px; }
 .template-save-panel, .custom-exercise-dialog > div { display: flex; align-items: flex-end; gap: var(--space-3); }
 .template-save-panel button { background: var(--soft); }
@@ -156,7 +160,9 @@
 .custom-exercise-dialog [role=alert], .template-save-disclosure [role=alert] { color: var(--alert); }
 @media (max-width: 760px) {
   .plan-exercise { padding-top: 9px; }
-  .plan-exercise h3 { font-size: 1.125rem; gap: 7px; }
+  .plan-exercise h3 { font-size: 1.125rem; }
+  .plan-exercise h3 button { gap: 8px; }
+  .plan-exercise__title p { font-size: var(--caption); }
   .plan-tools small { font-size: var(--caption); }
   .plan-tools small span { white-space: nowrap; }
   .plan-exercise li { font-size: .9375rem; grid-template-columns: 48px minmax(0, 1fr) 54px; }

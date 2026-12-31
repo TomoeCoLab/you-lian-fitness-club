@@ -27,6 +27,7 @@ async function guest(page: Page, width = 390, height = 844) {
 }
 
 async function preview(page: Page, plan: object) {
+  await page.getByRole("button", { name: "新增", exact: true }).click();
   await button(page, "請 AI 設計課表").click();
   const dialog = page.locator(".ai-workout-sheet");
   await dialog.getByLabel("課表 JSON").fill(JSON.stringify(plan));
@@ -39,6 +40,7 @@ test("AI preview keeps errors above the footer, saves the six intervals without 
   await page.clock.install({ time: new Date("2026-12-26T02:00:00Z") });
   await guest(page);
   await button(page, "健身指引").click();
+  await page.getByRole("button", { name: "新增", exact: true }).click();
   await button(page, "請 AI 設計課表").click();
   const dialog = page.locator(".ai-workout-sheet");
   await button(dialog, "已有 JSON？直接貼上課表").click();
@@ -68,6 +70,13 @@ test("AI preview keeps errors above the footer, saves the six intervals without 
   await button(template, "加入今日課表").click();
   const plan = page.locator(".workout-plan-sheet");
   await expect(plan.locator(".plan-exercise")).toHaveCount(6);
+  const summaries = plan.locator(".plan-exercise__title p");
+  for (const [i, slope] of slopes.entries()) {
+    await expect(summaries.nth(i)).toBeVisible();
+    await expect(summaries.nth(i)).toContainText(i === 3 ? "10 分鐘" : "5 分鐘");
+    await expect(summaries.nth(i)).toContainText("坡度 " + slope + "%");
+    await expect(summaries.nth(i)).toContainText(i === 5 ? "速度 3.5 km/h" : "速度 4.0 km/h");
+  }
   await button(plan, "開始訓練").click();
   expect((await loadWorkout(page))?.items.every(m => m.entries[0].speedKmh == null)).toBe(true);
   await button(page, "採用各段備註設定").click();
@@ -130,6 +139,7 @@ test("copy, edit one stage, apply twice, protect completed sets and start a sche
   await button(ai, "另存自訂課表").click();
   await button(page, "課表與進度").click();
   await button(page, "自訂課表").click();
+  await button(page, "查看課表").click();
   await button(page, "複製").click();
   const editor = page.locator(".template-editor");
   await editor.getByLabel("編輯課表名稱").fill("輕鬆版");
@@ -153,6 +163,7 @@ test("copy, edit one stage, apply twice, protect completed sets and start a sche
   expect(original.items[1].entries?.[0].durationSeconds).toBe(300);
   await button(page, "關閉課表與進度").click();
   await button(page, "日曆").click();
+  await button(page, "今天想怎麼練？").click();
   await button(page, "安排這一週").click();
   const days = page.locator(".weekly-plan > div select");
   await expect(days.first()).toBeVisible();
@@ -169,7 +180,9 @@ test("copy, edit one stage, apply twice, protect completed sets and start a sche
   await button(page, "確認提早結束").click();
   await button(page, "動作庫").click();
   await button(page, "今日課表 · 6").click();
-  await button(page.locator(".workout-plan-sheet"), "移除跑步機").nth(2).click();
+  const third = page.locator(".workout-plan-sheet .plan-exercise").nth(2);
+  await third.locator(".plan-details-trigger").click();
+  await button(third, "移除跑步機").click();
   await button(page, "關閉今日課表").click();
   await button(page, "課表與進度").click();
   await button(page, "自訂課表").click();
@@ -190,6 +203,7 @@ test("fixed timer changes only this rest and the actual mixed loads agree in che
   await page.getByPlaceholder("搜尋動作、部位或器材").fill("啞鈴胸推");
   await button(page, "加入啞鈴胸推").click();
   await button(page, "開始訓練").click();
+  await page.locator(".workout-settings > summary").click();
   await page.getByLabel("組間休息秒數").fill("10");
   await page.getByLabel("第 1 組重量").fill("12.5");
   await page.getByLabel("第 1 組次數").fill("8");
@@ -295,6 +309,8 @@ test("one tap starts, a second tap cannot skip, previous restores real time, and
   const ai = await preview(page, { ...intervals, items: intervals.items.slice(0, 3) });
   await button(ai, "加入今日課表").click();
   await button(page.locator(".workout-plan-sheet"), "開始訓練").click();
+  await expect(page.locator(".interval-settings > summary")).toContainText("自動換段");
+  await page.locator(".interval-settings > summary").click();
   await expect(page.getByLabel("自動換段")).toBeChecked();
   await button(page, "開始第 1 段").dblclick();
   await expect(button(page, "暫停")).toBeVisible();
@@ -349,6 +365,7 @@ test("screen wake lock is opt-in, releases on pause and returns after visibility
   await button(page, "開始第 1 段").click();
   const events = () => page.evaluate(() => (window as unknown as { screenEvents: string[] }).screenEvents);
   expect(await events()).toEqual([]);
+  await page.locator(".interval-settings > summary").click();
   await page.getByLabel("保持螢幕亮起").check();
   await expect.poll(events).toEqual(["screen"]);
   await page.evaluate(async () => {

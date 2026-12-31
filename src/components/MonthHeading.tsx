@@ -13,7 +13,7 @@ export function MonthHeading({ month, onPreviousMonth, onNextMonth, onToday, fee
   return (
     <div className={feed ? "month-heading friend-feed__month" : "month-heading calendar__header"}>
       <h2 aria-label={formatMonth(month)} aria-live="polite" aria-atomic="true">
-        <span>{String(month.getMonth() + 1).padStart(2, "0")}</span>
+        <span key={formatMonth(month)}>{String(month.getMonth() + 1).padStart(2, "0")}</span>
         <span className="month-heading__year">{month.getFullYear()}<span lang="en">{month.toLocaleDateString("en", { month: "long" })}</span></span>
       </h2>
       <div className="calendar__controls">

@@ -4,6 +4,7 @@ import App from "./App";
 import "./styles/foundation.css";
 import "./styles/shell.css";
 import "./styles/journal.css";
+import "./styles/cover.css";
 import "./styles/guide.css";
 import "./styles/training.css";
 import "./styles/sheets.css";
